@@ -1022,3 +1022,4 @@ html.tv-fuld .tv .maal-ikon { width: 2.8vw; height: 2.8vw; font-size: 1.4vw; }
 .saldo-doner { position: relative; z-index: 1; margin-top: 14px; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); color: #fff; white-space: nowrap; }
 .saldo-doner:hover:not(:disabled) { background: rgba(255,255,255,.24); }
 .saldo-doner:disabled { opacity: .5; }
+.bekraeft-tekst { font-size: 16px; margin: 0 0 10px; }

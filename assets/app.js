@@ -1751,8 +1751,21 @@
         if (!dcTil) { toast('Vælg en kollega', '', true); break; }
         if (!(dcN >= 1)) { toast('Skriv et antal Webcoins', '', true); break; }
         if (dcN > S.stats.saldo) { toast('Du har ikke nok Webcoins', '', true); break; }
+        // Bekræft først – en donation af Webcoins kan ikke fortrydes
         var dcNavn = (S.kolleger.filter(function (u) { return u.initialer === dcTil; })[0] || {}).navn || dcTil;
-        iBaggrunden('doner_coins', { til: dcTil, beloeb: dcN, besked: val('dc-besked') }, 'Din donation er sendt 🎁', wc(dcN) + ' til ' + fornavn(dcNavn));
+        ui.donerCoins = { til: dcTil, beloeb: dcN, besked: val('dc-besked'), navn: dcNavn };
+        modalIndhold('<h2><span class="ico">🎁</span>Bekræft donation</h2>' +
+          '<p class="bekraeft-tekst">Du donerer <b class="num">' + wc(dcN) + '</b> ' + coin() + ' til <b>' + esc(dcNavn) + '</b>.</p>' +
+          (ui.donerCoins.besked ? '<p class="muted">Besked: “' + esc(ui.donerCoins.besked) + '”</p>' : '') +
+          '<div class="sum"><span class="muted">Saldo efter</span><b class="num">' + wc(S.stats.saldo - dcN) + '</b></div>' +
+          '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn primary grow" data-act="dc-bekraeft">Bekræft</button></div>');
+        break;
+      }
+      case 'dc-bekraeft': {
+        var dc = ui.donerCoins;
+        if (!dc) break;
+        ui.donerCoins = null;
+        iBaggrunden('doner_coins', { til: dc.til, beloeb: dc.beloeb, besked: dc.besked }, 'Din donation er sendt 🎁', wc(dc.beloeb) + ' til ' + fornavn(dc.navn));
         break;
       }
       case 'koeb-antal': gemKoebFelter(); koebState.antal = Math.min(10, Math.max(1, (koebState.antal || 1) + Number(t.dataset.d))); renderKoeb(); break;
