@@ -138,13 +138,15 @@ var Core = (function () {
       if (p.type === 'koeb') { st.brugt -= b; st.brugtSelv -= b; }
       if (p.type === 'hjul') { st.brugt -= b; st.spins -= b; }
       if (p.type === 'gave') { st.brugt -= b; st.givet -= b; st.givetAntal++; }
+      // Donation af Webcoins til en kollega (donér Webcoins): tæller som donation og brugt for giveren
+      if (p.type === 'donation') { st.brugt -= b; st.givet -= b; st.givetAntal++; }
       if (p.type === 'projekt') { st.brugt -= b; st.indskudt -= b; }
       if (p.type === 'refusion') {
         st.brugt -= b;
         var g = gaveRef(p.ref);
         if (g) { st.givet -= b; if (g === 1) st.givetAntal--; } else st.brugtSelv -= b;
       }
-      if (p.type === 'gave_modtaget') st.gaverModtaget++;
+      if (p.type === 'gave_modtaget' || p.type === 'donation_modtaget') st.gaverModtaget++;
     });
     // Seneste 6 måneder til sparkline
     var d = new Date(nu);
@@ -546,9 +548,16 @@ var Core = (function () {
     var navne = {}, best = {};
     db.all('Brugere').forEach(function (u) { navne[ini(u.initialer)] = str(u.navn); });
     db.all('Bestillinger').forEach(function (b) { best[str(b.id)] = b; });
+    var giver = {};
+    db.all('Posteringer').forEach(function (p) { if (p.type === 'donation') giver[str(p.ref)] = ini(p.initialer); });
     var ud = [];
     db.all('Posteringer').forEach(function (p) {
       if (p.initialer !== me.initialer || str(p.tid) <= sidst) return;
+      if (p.type === 'donation_modtaget') {
+        var fra = giver[str(p.ref)] || '';
+        ud.push({ id: str(p.id), tid: str(p.tid), fra: fra, fraNavn: navne[fra] || fra || 'En kollega', hvad: '', beloeb: num(p.beloeb), besked: str(p.tekst).split(' · ').slice(1).join(' · ') });
+        return;
+      }
       var besked = str(p.tekst).split(' · ').slice(1).join(' · ');
       if (p.type === 'gave_modtaget') {
         var b = best[str(p.ref)];
@@ -677,6 +686,31 @@ var Core = (function () {
   // af kolleger, ekstra modtagere og evt. en selv): pris × antal.
   // Én postering til giveren (ref = fælles id) og én bestilling pr. person (<id>.<nr>), så admin kan udlevere og
   // annullere (refundere) hver for sig.
+  // Donér Webcoins til en kollega i web (kun aktive brugere med gruppe – ikke ekstra modtagere og ikke en selv).
+  // To posteringer med samme ref: −n hos giveren (donation) og +n hos modtageren (donation_modtaget).
+  function donerCoins(db, me, data, env) {
+    kraevBruger(me);
+    var t = ini(data.til);
+    if (!t || t === me.initialer) throw err('BAD', 'Vælg en kollega.');
+    var u = null;
+    aktiveBrugere(db).forEach(function (r) { if (ini(r.initialer) === t && str(r.gruppe)) u = r; });
+    if (!u) throw err('BAD', 'Kollegaen findes ikke.');
+    var beloeb = Math.floor(num(data.beloeb));
+    if (!(beloeb >= 1)) throw err('BAD', 'Skriv hvor mange Webcoins du vil donere.');
+    if (saldoFor(db.all('Posteringer'), me.initialer) < beloeb) throw err('FUNDS', 'Du har ikke nok Webcoins.');
+    var besked = str(data.besked).trim().slice(0, 300);
+    var id = env.uuid(), tid = env.now().toISOString(), navn = str(u.navn);
+    db.insert('Posteringer', { id: env.uuid(), tid: tid, initialer: me.initialer, type: 'donation', beloeb: -beloeb, tekst: 'Webcoins til ' + navn + (besked ? ' · ' + besked : ''), ref: id });
+    db.insert('Posteringer', { id: env.uuid(), tid: tid, initialer: t, type: 'donation_modtaget', beloeb: beloeb, tekst: 'Webcoins fra ' + me.navn + (besked ? ' · ' + besked : ''), ref: id });
+    env.notify({
+      ikon: '🪙', side: 'posteringer', kunChat: true,
+      emne: 'Donation: ' + beloeb + ' Webcoins til ' + navn + ' fra ' + me.navn,
+      kort: besked ? 'Besked: ' + besked : '',
+      tekst: me.navn + ' (' + me.initialer + ') har doneret ' + beloeb + ' Webcoins til ' + navn + ' (' + t + ').' + (besked ? ' Besked: ' + besked : '')
+    });
+    return { ok: true, id: id };
+  }
+
   function ekstraTekst(oenske, besked) {
     return [oenske ? 'Ønske: ' + oenske : '', besked ? 'Besked: ' + besked : ''].filter(Boolean).join(' · ');
   }
@@ -1010,6 +1044,7 @@ var Core = (function () {
       var brugt = 0, givet = 0;
       if (['koeb', 'hjul', 'gave', 'projekt'].indexOf(p.type) >= 0) brugt = -b;
       if (p.type === 'gave') givet = -b;
+      if (p.type === 'donation') givet = -b; // Webcoins flyttes bare til en kollega – ikke forbrug i shoppen
       if (p.type === 'refusion') { brugt = -b; if (erGave(p.ref)) givet = -b; }
       o.brugt += brugt; o.givet += givet;
       if (denne) { o.brugtM += brugt; o.givetM += givet; brugtMaaned += brugt; }
@@ -1415,6 +1450,7 @@ var Core = (function () {
     admin_saldo: adminSaldo,
     admin_udsolgt: adminUdsolgt,
     admin_tilbud: adminTilbud,
+    doner_coins: donerCoins,
     admin_vare: adminVare,
     admin_vedligehold: adminVedligehold,
     admin_forslag_laest: adminForslagLaest,
@@ -1422,7 +1458,7 @@ var Core = (function () {
     admin_gave: adminGave,
     admin_sync: function (db, me, data, env) { kraevAdmin(me); return env.sync(); }
   };
-  var SKRIVER = { forslag: 1, bestil: 1, spin: 1, koeb_drej: 1, stem: 1, admin_mdk_praemie: 1, admin_maal_praemie: 1, admin_mdk_afsloer: 1, admin_afregnet: 1, admin_bestilling: 1, admin_bruger: 1, admin_justering: 1, admin_saldo: 1, admin_udsolgt: 1, admin_tilbud: 1, admin_vare: 1, admin_vedligehold: 1, admin_forslag_laest: 1, gaver_set: 1, admin_gave: 1 }; // admin_sync tager selv låsen kun mens den skriver (Code.gs) – ikke mens kildearkene læses
+  var SKRIVER = { forslag: 1, bestil: 1, doner_coins: 1, spin: 1, koeb_drej: 1, stem: 1, admin_mdk_praemie: 1, admin_maal_praemie: 1, admin_mdk_afsloer: 1, admin_afregnet: 1, admin_bestilling: 1, admin_bruger: 1, admin_justering: 1, admin_saldo: 1, admin_udsolgt: 1, admin_tilbud: 1, admin_vare: 1, admin_vedligehold: 1, admin_forslag_laest: 1, gaver_set: 1, admin_gave: 1 }; // admin_sync tager selv låsen kun mens den skriver (Code.gs) – ikke mens kildearkene læses
 
   function handle(db, me, action, data, env) {
     var fn = Object.prototype.hasOwnProperty.call(HANDLINGER, action) ? HANDLINGER[action] : null;

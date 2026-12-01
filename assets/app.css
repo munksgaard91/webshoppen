@@ -1017,3 +1017,8 @@ html.tv-fuld .tv .maal-ikon { width: 2.8vw; height: 2.8vw; font-size: 1.4vw; }
 .antal-vaelg { display: inline-flex; align-items: center; gap: 10px; }
 .antal-vaelg .btn { width: 32px; padding: 0; justify-content: center; font-size: 16px; }
 .antal-vaelg b { min-width: 18px; text-align: center; }
+
+/* Saldo-kortet: Donér Webcoins (hvid knap på det blå kort) */
+.saldo-doner { position: relative; z-index: 1; margin-top: 14px; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); color: #fff; white-space: nowrap; }
+.saldo-doner:hover:not(:disabled) { background: rgba(255,255,255,.24); }
+.saldo-doner:disabled { opacity: .5; }

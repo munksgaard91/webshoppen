@@ -770,4 +770,27 @@ t('besked følger med bestilling, antal, donation og gruppe-donation – og vise
   eq(data.Bestillinger[data.Bestillinger.length - 1].besked.length, 300, 'højst 300 tegn');
   data.Posteringer = gemP; data.Bestillinger = gemBe;
 });
+t('donér Webcoins: kun til aktive kolleger i web, saldo tjekkes, modtager får beløbet og popup, tæller som donation men ikke forbrug', function () {
+  var gemP = data.Posteringer, gemC = data.Config;
+  data.Config = [{ noegle: 'EKSTRA_MODTAGERE', vaerdi: 'Ekstern' }];
+  data.Posteringer = [{ id: 's', tid: '2026-11-01T10:00:00.000Z', initialer: 'BBB', type: 'justering', beloeb: 50, tekst: 'Start' }];
+  kaster(function () { Core.handle(db, B, 'doner_coins', { til: 'BBB', beloeb: 5 }, env); }, 'kollega');
+  kaster(function () { Core.handle(db, B, 'doner_coins', { til: 'EKS1', beloeb: 5 }, env); }, 'findes ikke');
+  kaster(function () { Core.handle(db, B, 'doner_coins', { til: 'CCC', beloeb: 5 }, env); }, 'findes ikke');
+  kaster(function () { Core.handle(db, B, 'doner_coins', { til: 'AAA', beloeb: 0 }, env); }, 'Webcoins');
+  kaster(function () { Core.handle(db, B, 'doner_coins', { til: 'AAA', beloeb: 51 }, env); }, 'nok Webcoins');
+  var a0 = saldo(A);
+  Core.handle(db, B, 'doner_coins', { til: 'aaa', beloeb: 20.7, besked: 'Tak!' }, env);
+  eq(saldo(B), 30);
+  eq(saldo(A), a0 + 20);
+  var st = Core.handle(db, B, 'state', {}, env).stats;
+  eq([st.givet, st.givetAntal], [20, 1]);
+  var g = Core.handle(db, A, 'state', {}, env).gaver.filter(function (x) { return x.beloeb === 20; });
+  eq([g[0].fra, g[0].besked], ['BBB', 'Tak!']);
+  var adm = Core.resolveUser(db, { email: 'adm@best-one.dk' }, ['adm@best-one.dk']);
+  var tp = Core.handle(db, adm, 'admin_state', {}, env).top;
+  eq(tp.donor.maaned.initialer, 'BBB');
+  eq(tp.forbruger.maaned, null, 'en donation af Webcoins er ikke forbrug');
+  data.Posteringer = gemP; data.Config = gemC;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);

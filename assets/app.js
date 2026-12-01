@@ -19,7 +19,7 @@
   var TYPER = {
     optjent: 'Optjent', koeb: 'Køb', gave: 'Gave givet', gave_modtaget: 'Gave modtaget',
     projekt: 'Event', refusion: 'Refusion', justering: 'Justering',
-    hjul: "Feelin' Lucky?", gevinst: 'Gevinst'
+    hjul: "Feelin' Lucky?", gevinst: 'Gevinst', donation: 'Webcoins doneret', donation_modtaget: 'Webcoins modtaget'
   };
 
   // ---------- Hjælpere ----------
@@ -529,7 +529,8 @@
         '<span class="pop pop-regler" role="tooltip"><b class="pop-title">' + esc(me.gruppe) + '</b>' + mineRegler() + '</span></span>' : '') +
       '</div>' +
       (kanKoebe
-        ? '<div class="saldo-big num">' + coinSpin('coin-lg') + '<span>' + fmt(st.saldo) + '</span><small>' + enhed(st.saldo) + '</small></div>'
+        ? '<div class="saldo-big num">' + coinSpin('coin-lg') + '<span>' + fmt(st.saldo) + '</span><small>' + enhed(st.saldo) + '</small></div>' +
+          '<button class="btn sm saldo-doner" data-act="doner-coins"' + (st.saldo >= 1 && S.kolleger.some(function (u) { return u.gruppe; }) ? '' : ' disabled') + '>' + ico('gift') + 'Donér Webcoins</button>'
         : '<div class="saldo-big"><span style="font-size:40px">Admin</span></div><div class="saldo-sub">Du deltager ikke. Her ser du siden, som medarbejderne gør.</div>') +
       '</section>';
 
@@ -1014,7 +1015,8 @@
   var AKT = {
     optjent: ['in', 'down'], gevinst: ['in', 'star'], refusion: ['in', 'sync'],
     koeb: ['out', 'cart'], hjul: ['out', 'coin'], projekt: ['out', 'heart'],
-    gave: ['gift', 'gift'], gave_modtaget: ['gift', 'gift'], justering: ['neutral', 'list']
+    gave: ['gift', 'gift'], gave_modtaget: ['gift', 'gift'], justering: ['neutral', 'list'],
+    donation: ['gift', 'gift'], donation_modtaget: ['in', 'gift']
   };
 
   // Små gave-ikoner som visuel tæller (max 8, derefter +n)
@@ -1242,7 +1244,7 @@
       '</div>' : '';
 
     var akt = '<section class="card"><div class="card-head"><h2 class="card-title">Seneste aktivitet</h2><a class="link" href="#/admin/posteringer">Se alle</a></div>' +
-      (A.posteringer.length ? '<div class="adm-list">' + A.posteringer.filter(function (p) { return p.type !== 'gave_modtaget'; }).slice(0, 6).map(function (p) {
+      (A.posteringer.length ? '<div class="adm-list">' + A.posteringer.filter(function (p) { return p.type !== 'gave_modtaget' && p.type !== 'donation_modtaget'; }).slice(0, 6).map(function (p) {
         return '<div class="adm-row"><div class="adm-who">' + pAvatar(p.initialer, p.initialer, 'mini-av md') + '<div class="adm-main"><b>' + esc(p.navn) + '</b><small class="faint">' + esc(TYPER[p.type] || p.type) + ' · ' + esc(p.tekst) + ' · ' + postDato(p) + '</small></div></div>' +
           '<span class="num ' + (p.beloeb < 0 ? 'minus' : 'plus') + '">' + (p.beloeb > 0 ? '+' : '') + fmt(p.beloeb) + '</span></div>';
       }).join('') + '</div>' : '<div class="empty">Ingen aktivitet endnu.</div>') +
@@ -1607,6 +1609,17 @@
       '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn primary grow" data-act="gave-ok">Giv gave</button></div>');
   }
 
+  // Donér Webcoins til en kollega i web (ikke ekstra modtagere)
+  function openDonerCoins() {
+    var kolleger = S.kolleger.filter(function (u) { return u.gruppe; });
+    openModal('<h2><span class="ico">🎁</span>Donér Webcoins</h2>' +
+      '<div class="field"><label for="dc-til">Kollega</label><select class="input" id="dc-til"><option value="">Vælg …</option>' +
+        kolleger.map(function (u) { return '<option value="' + esc(u.initialer) + '">' + esc(u.navn) + ' · ' + esc(u.gruppe) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label for="dc-beloeb">Antal Webcoins <span class="faint">(du har ' + wc(S.stats.saldo) + ')</span></label><input class="input num" id="dc-beloeb" type="number" min="1" max="' + S.stats.saldo + '" inputmode="numeric" placeholder="0"></div>' +
+      '<div class="field"><label for="dc-besked">Besked <span class="faint">(valgfri)</span></label><input class="input" id="dc-besked" maxlength="300" placeholder="Fx Tak for hjælpen!"></div>' +
+      '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn primary grow" data-act="dc-ok">Donér</button></div>');
+  }
+
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function checked(id) { var el = document.getElementById(id); return !!(el && el.checked); }
 
@@ -1732,6 +1745,16 @@
       case 'koeb': openKoeb(t.dataset.id, false); break;
       case 'giv': openKoeb(t.dataset.id, true); break;
       case 'koeb-vaelg': koebState.valgt = koebState.valgt || {}; if (koebState.valgt[t.dataset.i]) delete koebState.valgt[t.dataset.i]; else koebState.valgt[t.dataset.i] = 1; renderKoeb(); break;
+      case 'doner-coins': openDonerCoins(); break;
+      case 'dc-ok': {
+        var dcTil = val('dc-til'), dcN = Math.floor(Number(val('dc-beloeb')));
+        if (!dcTil) { toast('Vælg en kollega', '', true); break; }
+        if (!(dcN >= 1)) { toast('Skriv et antal Webcoins', '', true); break; }
+        if (dcN > S.stats.saldo) { toast('Du har ikke nok Webcoins', '', true); break; }
+        var dcNavn = (S.kolleger.filter(function (u) { return u.initialer === dcTil; })[0] || {}).navn || dcTil;
+        iBaggrunden('doner_coins', { til: dcTil, beloeb: dcN, besked: val('dc-besked') }, 'Din donation er sendt 🎁', wc(dcN) + ' til ' + fornavn(dcNavn));
+        break;
+      }
       case 'koeb-antal': gemKoebFelter(); koebState.antal = Math.min(10, Math.max(1, (koebState.antal || 1) + Number(t.dataset.d))); renderKoeb(); break;
       case 'koeb-hvem': gemKoebFelter(); koebState.hvem = t.dataset.h; renderKoeb(); break;
       case 'koeb-variant': gemKoebFelter(); koebState.variant = t.dataset.v; renderKoeb(); break;
