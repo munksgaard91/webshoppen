@@ -793,4 +793,16 @@ t('donér Webcoins: kun til aktive kolleger i web, saldo tjekkes, modtager får 
   eq(tp.forbruger.maaned, null, 'en donation af Webcoins er ikke forbrug');
   data.Posteringer = gemP; data.Config = gemC;
 });
+t('gruppen Ny og holdet Seals: kan oprettes, er kollega og kan få donationer', function () {
+  var gemB = data.Brugere.slice(), gemP = data.Posteringer.slice();
+  var adm = Core.resolveUser(db, { email: 'adm@best-one.dk' }, ['adm@best-one.dk']);
+  Core.handle(db, adm, 'admin_bruger', { email: 'demo.nyx@best-one.dk', initialer: 'NYX', navn: 'Demo Ny', gruppe: 'Ny', team: 'Seals' }, env);
+  var B = Core.resolveUser(db, { email: 'b@best-one.dk' }, []);
+  var k = Core.handle(db, B, 'state', {}, env).kolleger.filter(function (u) { return u.initialer === 'NYX'; })[0];
+  eq([k.gruppe, k.team], ['Ny', 'Seals']);
+  Core.handle(db, B, 'doner_coins', { til: 'NYX', beloeb: 1 }, env);
+  eq(data.Posteringer.filter(function (p) { return p.initialer === 'NYX' && p.type === 'donation_modtaget'; }).length, 1);
+  kaster(function () { Core.handle(db, adm, 'admin_bruger', { email: 'demo.nyy@best-one.dk', initialer: 'NYY', navn: 'x', gruppe: 'Praktikant' }, env); }, 'Ukendt gruppe');
+  data.Brugere = gemB; data.Posteringer = gemP;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);
