@@ -9,7 +9,7 @@
  *   env.now() -> Date, env.uuid() -> string, env.notify(besked), env.teambudget(), env.sync()
  */
 var Core = (function () {
-  var GRUPPER = ['Hjemmeside', 'Redaktør', 'Fotograf', 'Support'];
+  var GRUPPER = ['Hjemmeside', 'Redaktør', 'Fotograf', 'Support', 'Ny'];
   var TEAMS = ['Gators', 'Sharks', 'Owls', 'Seals'];
   var MAANEDER = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 

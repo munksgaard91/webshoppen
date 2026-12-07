@@ -746,6 +746,7 @@ function opsaet() {
     { gruppe: 'Fotograf', kilde: 'sessioner', sats: 20, tekst: '20 Webcoins', navn: 'Klub 30', fra: 30 },
     { gruppe: 'Fotograf', kilde: 'anmeldelser', sats: 20, tekst: '20 Webcoins' },
     { gruppe: 'Support', kilde: 'anmeldelser', sats: 20, tekst: '20 Webcoins' },
+    { gruppe: 'Ny', kilde: 'anmeldelser', sats: 20, tekst: '20 Webcoins' },
     { gruppe: 'Alle', kilde: 'faelles_maal', sats: 0, tekst: 'Se status' },
     { gruppe: 'Alle', kilde: 'konkurrencer', sats: 0, tekst: '?' }
   ]);
