@@ -10,13 +10,13 @@
  */
 var Core = (function () {
   var GRUPPER = ['Hjemmeside', 'Redaktør', 'Fotograf', 'Support'];
-  var TEAMS = ['Gators', 'Sharks', 'Owls'];
+  var TEAMS = ['Gators', 'Sharks', 'Owls', 'Seals'];
   var MAANEDER = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 
   var TABELLER = {
     Config: ['noegle', 'vaerdi'],
     // gaver_set = hvornår brugeren sidst så gave-popuppen (nye gaver efter det vises ved næste login)
-    // team = Gators / Sharks / Owls (til "Donér til team")
+    // team = Gators / Sharks / Owls / Seals (til "Donér til team")
     Brugere: ['email', 'initialer', 'navn', 'gruppe', 'aktiv', 'gaver_set', 'team'],
     Stemmer: ['id', 'tid', 'maaned', 'fra', 'til', 'begrundelse'],
     Spil: ['id', 'tid', 'initialer', 'status', 'resultat'],
