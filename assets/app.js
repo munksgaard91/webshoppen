@@ -1309,7 +1309,9 @@
   // Kilde = hvor tallet hentes fra ved synk. Faste valg + ClickUp (liste-id og status) + Andet (fri tekst, fx celle:…).
   function maalKilder() {
     return [{ v: '', t: 'Ingen – jeg skriver tallet selv' }, { v: 'tid:Web:Hjemmeside+Redesign', t: 'Produktionstid pr. sag (Hjemmeside + Redesign)' },
-      { v: 'tid:Tekst:Tekster', t: 'Produktionstid pr. tekst' }]
+      { v: 'tid:Tekst:Tekster', t: 'Produktionstid pr. tekst' },
+      { v: 'antal:sager', t: 'Antal sager (alle)' }, { v: 'antal:tekster', t: 'Antal tekster (alle)' }, { v: 'antal:sessioner', t: 'Antal sessioner (alle)' },
+      { v: 'antal:anmeldelser', t: 'Antal anmeldelser (alle)' }]
       .concat((S.grupper || A.grupper || []).map(function (g) { return { v: 'anmeldelser:' + g, t: 'Anmeldelser fra ' + g }; }))
       .concat([{ v: 'clickup', t: 'ClickUp: opgaver med en status' }, { v: 'andet', t: 'Andet (skriv selv)' }]);
   }

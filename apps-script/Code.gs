@@ -398,6 +398,8 @@ function syncOptjening(opts) {
 // Fælles mål med `kilde` i fanen Maal får `nu` udfyldt ved hver synk (indeværende og sidste måned):
 //   tid:<fane>:<række>+<række>  → Tid ÷ Antal for måneden i MAAL_ARK_ID (fx tid:Web:Hjemmeside+Redesign)
 //   anmeldelser:<gruppe>        → antal anmeldelser i måneden fra gruppens kolleger (kilden "anmeldelser")
+//   antal:<kilde>[:<gruppe>]    → antal i måneden fra en kilde i fanen Kilder (sager, tekster, sessioner, anmeldelser)
+//                                 for alle aktive brugere – eller kun gruppens, hvis den står med
 //   celle:<fane>!<celle>        → tallet i én celle i MAAL_ARK_ID
 //   clickup:<liste-id>:<status> → antal opgaver med den status på listen lige nu (kræver CLICKUP_TOKEN)
 // celle og clickup er øjebliksbilleder, så de opdaterer kun indeværende måned – sidste måned beholder sit sluttal.
@@ -440,6 +442,13 @@ function opdaterMaal_(raa, fejl) {
         Object.keys(raa.anmeldelser || {}).forEach(function (key) {
           var p = key.split('|');
           if (p[1] === mk && kendte[p[0]] === d[1]) v += raa.anmeldelser[key];
+        });
+      } else if (d[0] === 'antal') {
+        if (!raa[d[1]]) throw new Error('kilden "' + d[1] + '" kunne ikke hentes – det gamle tal beholdes');
+        v = 0;
+        Object.keys(raa[d[1]]).forEach(function (key) {
+          var p = key.split('|');
+          if (p[1] === mk && kendte[p[0]] !== undefined && (!d[2] || kendte[p[0]] === d[2])) v += raa[d[1]][key];
         });
       } else if (d[0] === 'celle') {
         v = Core.num(bog().getRange(k.slice(6)).getValue());
