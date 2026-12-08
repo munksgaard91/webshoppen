@@ -374,7 +374,7 @@ var Core = (function () {
       var naaet = harTal ? (under ? nuTal < graense : nuTal >= graense) : false;
       var pct = !harTal ? 0 : naaet ? 100 : under ? (nuTal > 0 ? graense / nuTal * 100 : 100) : (graense > 0 ? nuTal / graense * 100 : 100);
       return { navn: str(r.navn), tekst: str(r.tekst), enhed: str(r.enhed).trim(), retning: under ? 'under' : 'over', graense: graense, nu: harTal ? nuTal : null,
-        naaet: naaet, pct: Math.max(0, Math.min(100, Math.floor(pct))) };
+        naaet: naaet, pct: Math.max(0, Math.min(naaet ? 100 : 99, Math.floor(pct))) }; // 100 % kun når målet er nået (70 af "under 70" = 99 %)
     });
   }
 

@@ -821,4 +821,13 @@ t('admin ser stillingen for den måned, der venter på afsløring', function () 
   data.Webkollega = gemW;
   data.Stemmer = gemS;
 });
+t('fælles mål lige på grænsen viser 99 % og ikke nået', function () {
+  var gem = (data.Maal || []).slice(), mk = Core.maanedKey(env.now());
+  data.Maal = [{ maaned: mk, navn: 'Afventer', tekst: 'x', retning: 'under', graense: 70, nu: 70 }, { maaned: mk, navn: 'Over', tekst: 'y', retning: 'over', graense: 20, nu: 20 }];
+  var B = Core.resolveUser(db, { email: 'b@best-one.dk' }, []);
+  var m = Core.handle(db, B, 'state', {}, env).faellesMaal.maal;
+  eq([m[0].naaet, m[0].pct], [false, 99]);
+  eq([m[1].naaet, m[1].pct], [true, 100]);
+  data.Maal = gem;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);
