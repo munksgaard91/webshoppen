@@ -905,6 +905,52 @@ var Core = (function () {
     return { ok: true };
   }
 
+  // Fælles mål i admin (fanen Maal): denne og næste måned. Rækker har intet id – navnet er nøglen inden for måneden.
+  // Fjern tømmer rækken (som gemMaanedRaekke), så intet slettes fysisk i arket.
+  function naesteMaaned(mk) {
+    var p = mk.split('-');
+    return maanedKey(new Date(Number(p[0]), Number(p[1]), 1));
+  }
+  function maalAdminListe(db, nu) {
+    var mk = maanedKey(nu), nk = naesteMaaned(mk), rows = [];
+    try { rows = db.all('Maal'); } catch (e) { rows = []; }
+    return { denne: mk, naeste: nk, maal: rows.filter(function (r) {
+      var m = str(r.maaned).trim();
+      return (m === mk || m === nk) && str(r.navn).trim();
+    }).map(function (r) {
+      return { maaned: str(r.maaned).trim(), navn: str(r.navn).trim(), tekst: str(r.tekst), retning: str(r.retning).trim().toLowerCase() === 'under' ? 'under' : 'over',
+        graense: num(r.graense), nu: str(r.nu).trim() === '' ? null : num(r.nu), enhed: str(r.enhed).trim(), kilde: str(r.kilde).trim() };
+    }) };
+  }
+  function adminMaal(db, me, data, env) {
+    kraevAdmin(me);
+    var mk = maanedKey(env.now()), nk = naesteMaaned(mk);
+    var maaned = str(data.maaned).trim();
+    if (maaned !== mk && maaned !== nk) throw err('BAD', 'Mål kan kun sættes for denne og næste måned.');
+    var orig = str(data.orig).trim().toLowerCase();
+    var rows = db.all('Maal').filter(function (r) { return str(r.maaned).trim() === maaned && str(r.navn).trim(); });
+    var row = null;
+    rows.forEach(function (r) { if (orig && str(r.navn).trim().toLowerCase() === orig) row = r; });
+    if (orig && !row) throw err('BAD', 'Målet findes ikke længere.');
+    if (data.handling === 'fjern') {
+      db.update('Maal', row, { maaned: '', navn: '', tekst: '', retning: '', graense: '', nu: '', enhed: '', kilde: '' });
+      return { ok: true };
+    }
+    var navn = str(data.navn).trim().slice(0, 40), tekst = str(data.tekst).trim().slice(0, 80);
+    if (!navn) throw err('BAD', 'Skriv et navn.');
+    if (!tekst) throw err('BAD', 'Skriv selve målet.');
+    rows.forEach(function (r) { if (r !== row && str(r.navn).trim().toLowerCase() === navn.toLowerCase()) throw err('BAD', 'Der er allerede et mål med det navn.'); });
+    var retning = data.retning === 'under' ? 'under' : 'over';
+    if (str(data.graense).trim() === '' || isNaN(num(data.graense))) throw err('BAD', 'Skriv grænsen som et tal.');
+    var kilde = str(data.kilde).trim().slice(0, 120);
+    var obj = { maaned: maaned, navn: navn, tekst: tekst, retning: retning, graense: num(data.graense), enhed: str(data.enhed).trim().slice(0, 20), kilde: kilde };
+    // Uden kilde skriver admin selv tallet; med kilde henter synken det (ny/ændret kilde = tomt, til synken har kørt)
+    if (!kilde) obj.nu = str(data.nu).trim() === '' ? '' : num(data.nu);
+    else if (!row || str(row.kilde).trim() !== kilde) obj.nu = '';
+    if (row) db.update('Maal', row, obj); else db.insert('Maal', obj);
+    return { ok: true };
+  }
+
   // Afslør sidste måneds vinder (til briefingen): vinderen regnes ud fra stemmerne, vises for alle,
   // og en præmie i Webcoins lægges på saldoen. Kan kun ske én gang pr. måned.
   function erAfsloeret(db, mk) { var r = mdkRaekke(db, mk); return !!(r && str(r.afsloeret).trim()); }
@@ -1147,6 +1193,7 @@ var Core = (function () {
       regler: regler(db),
       // Hele menuen inkl. skjulte ("Tidligere varer") til Lager under Bestillinger
       menuAlle: menu(db, true).filter(function (v) { return !v.snart; }),
+      maalAdmin: maalAdminListe(db, nu),
       grupper: GRUPPER,
       teams: TEAMS
     };
@@ -1443,6 +1490,7 @@ var Core = (function () {
     forslag: forslag,
     admin_mdk_praemie: adminMdkPraemie,
     admin_maal_praemie: adminMaalPraemie,
+    admin_maal: adminMaal,
     admin_mdk_afsloer: adminMdkAfsloer,
     admin_afregnet: adminAfregnet,
     admin_state: adminState,
@@ -1460,7 +1508,7 @@ var Core = (function () {
     admin_gave: adminGave,
     admin_sync: function (db, me, data, env) { kraevAdmin(me); return env.sync(); }
   };
-  var SKRIVER = { forslag: 1, bestil: 1, doner_coins: 1, spin: 1, koeb_drej: 1, stem: 1, admin_mdk_praemie: 1, admin_maal_praemie: 1, admin_mdk_afsloer: 1, admin_afregnet: 1, admin_bestilling: 1, admin_bruger: 1, admin_justering: 1, admin_saldo: 1, admin_udsolgt: 1, admin_tilbud: 1, admin_vare: 1, admin_vedligehold: 1, admin_forslag_laest: 1, gaver_set: 1, admin_gave: 1 }; // admin_sync tager selv låsen kun mens den skriver (Code.gs) – ikke mens kildearkene læses
+  var SKRIVER = { forslag: 1, bestil: 1, doner_coins: 1, spin: 1, koeb_drej: 1, stem: 1, admin_mdk_praemie: 1, admin_maal_praemie: 1, admin_maal: 1, admin_mdk_afsloer: 1, admin_afregnet: 1, admin_bestilling: 1, admin_bruger: 1, admin_justering: 1, admin_saldo: 1, admin_udsolgt: 1, admin_tilbud: 1, admin_vare: 1, admin_vedligehold: 1, admin_forslag_laest: 1, gaver_set: 1, admin_gave: 1 }; // admin_sync tager selv låsen kun mens den skriver (Code.gs) – ikke mens kildearkene læses
 
   function handle(db, me, action, data, env) {
     var fn = Object.prototype.hasOwnProperty.call(HANDLINGER, action) ? HANDLINGER[action] : null;

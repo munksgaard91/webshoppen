@@ -1305,6 +1305,83 @@
   }
 
   // Konkurrencer: én blok pr. konkurrence – Månedens Webber og belønningen for fælles mål.
+  // ---------- Fælles mål i admin (fanen Maal) ----------
+  // Kilde = hvor tallet hentes fra ved synk. Faste valg + ClickUp (liste-id og status) + Andet (fri tekst, fx celle:…).
+  function maalKilder() {
+    return [{ v: '', t: 'Ingen – jeg skriver tallet selv' }, { v: 'tid:Web:Hjemmeside+Redesign', t: 'Produktionstid pr. sag (Hjemmeside + Redesign)' },
+      { v: 'tid:Tekst:Tekster', t: 'Produktionstid pr. tekst' }]
+      .concat((S.grupper || A.grupper || []).map(function (g) { return { v: 'anmeldelser:' + g, t: 'Anmeldelser fra ' + g }; }))
+      .concat([{ v: 'clickup', t: 'ClickUp: opgaver med en status' }, { v: 'andet', t: 'Andet (skriv selv)' }]);
+  }
+  function kildeType(k) {
+    if (/^clickup:/.test(k)) return 'clickup';
+    return maalKilder().some(function (x) { return x.v === k && x.v !== 'clickup' && x.v !== 'andet'; }) ? k : 'andet';
+  }
+  function kildeTekst(k) {
+    if (!k) return 'Tallet skrives i hånden';
+    if (/^clickup:/.test(k)) return 'ClickUp · ' + k.split(':').slice(2).join(':');
+    var f = maalKilder().filter(function (x) { return x.v === k; })[0];
+    return f ? f.t : k;
+  }
+  function maalAdminKort() {
+    var ma = A.maalAdmin;
+    if (!ma) return '';
+    var mk = ui.maalMdr === 'naeste' ? ma.naeste : ma.denne;
+    var liste = ma.maal.filter(function (x) { return x.maaned === mk; });
+    var navn = function (k) { return MAANEDER[Number(k.slice(5)) - 1]; };
+    return '<section class="card" style="margin-bottom:28px"><div class="card-head"><h2 class="card-title">Målene</h2>' +
+      '<div class="seg maal-seg"><button class="' + (ui.maalMdr === 'naeste' ? '' : 'on') + '" data-act="maal-mdr" data-v="denne">' + cap(navn(ma.denne)) + '</button>' +
+      '<button class="' + (ui.maalMdr === 'naeste' ? 'on' : '') + '" data-act="maal-mdr" data-v="naeste">' + cap(navn(ma.naeste)) + '</button></div></div>' +
+      (liste.length ? '<div class="adm-list">' + liste.map(function (x) {
+        var e = x.enhed ? ' ' + esc(x.enhed) : '';
+        return '<div class="adm-row"><div class="adm-main"><b>' + esc(x.navn) + '</b> <span class="faint">· ' + esc(x.tekst) + '</span>' +
+          '<small class="faint">' + (x.retning === 'under' ? 'Under ' : 'Mindst ') + decimal(x.graense) + e + ' · Nu: ' + (x.nu === null ? '–' : decimal(x.nu) + e) + ' · ' + esc(kildeTekst(x.kilde)) + '</small></div>' +
+          '<div class="row-acts"><button class="btn sm" data-act="maal-ret" data-n="' + esc(x.navn) + '">Ret</button><button class="btn danger sm" data-act="maal-fjern" data-n="' + esc(x.navn) + '">Fjern</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty">Ingen mål for ' + navn(mk) + ' endnu.' + (ui.maalMdr === 'naeste' ? ' Ellers kopieres ' + navn(ma.denne) + 's mål over, når måneden starter.' : '') + '</div>') +
+      '<div class="row-acts" style="margin-top:12px"><button class="btn primary sm" data-act="maal-ny">+ Tilføj mål</button></div>' +
+      '<small class="faint">Tal med en kilde hentes ved hver synk (↻ Hentet øverst henter med det samme).</small></section>';
+  }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function openMaal(navn) {
+    var ma = A.maalAdmin, mk = ui.maalMdr === 'naeste' ? ma.naeste : ma.denne;
+    var x = navn ? ma.maal.filter(function (m) { return m.maaned === mk && m.navn === navn; })[0] : null;
+    var k = x ? x.kilde : '', kt = x ? kildeType(k) : '';
+    var cu = /^clickup:/.test(k) ? k.split(':') : [];
+    ui.maalOrig = x ? x.navn : '';
+    openModal('<h2>' + (x ? 'Ret ' + esc(x.navn) : 'Tilføj mål') + ' <span class="faint" style="font-weight:500">· ' + MAANEDER[Number(mk.slice(5)) - 1] + '</span></h2>' +
+      '<div class="row-2"><div class="field"><label for="m-navn">Navn</label><input class="input" id="m-navn" maxlength="40" value="' + esc(x ? x.navn : '') + '" placeholder="Fx Support"></div>' +
+      '<div class="field"><label for="m-tekst">Målet</label><input class="input" id="m-tekst" maxlength="80" value="' + esc(x ? x.tekst : '') + '" placeholder="Fx 20 anmeldelser eller flere"></div></div>' +
+      '<div class="row-2"><div class="field"><label for="m-retning">Nået når tallet er</label><select class="input" id="m-retning"><option value="over"' + (x && x.retning === 'under' ? '' : ' selected') + '>Grænsen eller mere</option><option value="under"' + (x && x.retning === 'under' ? ' selected' : '') + '>Under grænsen</option></select></div>' +
+      '<div class="row-2"><div class="field"><label for="m-graense">Grænse</label><input class="input" id="m-graense" type="number" step="any" value="' + (x ? x.graense : '') + '"></div>' +
+      '<div class="field"><label for="m-enhed">Enhed</label><input class="input" id="m-enhed" maxlength="20" value="' + esc(x ? x.enhed : '') + '" placeholder="Fx t, kunder"></div></div></div>' +
+      '<div class="field"><label for="m-kilde">Tallet hentes fra</label><select class="input" id="m-kilde">' + maalKilder().map(function (o) {
+        return '<option value="' + esc(o.v) + '"' + (o.v === kt ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+      }).join('') + '</select></div>' +
+      '<div class="row-2 m-vis" data-k="clickup"><div class="field"><label for="m-cu-liste">ClickUp liste-id</label><input class="input" id="m-cu-liste" value="' + esc(cu[1] || '') + '" placeholder="Fx 900800029466"></div>' +
+      '<div class="field"><label for="m-cu-status">Status</label><input class="input" id="m-cu-status" value="' + esc(cu.slice(2).join(':')) + '" placeholder="Fx afventer online"></div></div>' +
+      '<div class="field m-vis" data-k="andet"><label for="m-andet">Kilde</label><input class="input" id="m-andet" maxlength="120" value="' + esc(kt === 'andet' ? k : '') + '" placeholder="Fx celle:Fane!B4"></div>' +
+      '<div class="field m-vis" data-k=""><label for="m-nu">Tallet lige nu (valgfrit)</label><input class="input" id="m-nu" type="number" step="any" value="' + (x && x.nu !== null ? x.nu : '') + '"></div>' +
+      '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn primary grow" data-act="maal-gem">' + (x ? 'Gem' : 'Tilføj') + '</button></div>');
+    visKildeFelter();
+  }
+  function visKildeFelter() {
+    var k = val('m-kilde');
+    document.querySelectorAll('.m-vis').forEach(function (el) { el.hidden = el.dataset.k !== k; });
+  }
+  function gemMaal(btn) {
+    var ma = A.maalAdmin, kt = val('m-kilde'), kilde = kt;
+    if (kt === 'clickup') {
+      var l = val('m-cu-liste').trim(), st = val('m-cu-status').trim();
+      if (!/^\d+$/.test(l) || !st) return toast('Udfyld ClickUp', 'Liste-id (tal) og status.', true);
+      kilde = 'clickup:' + l + ':' + st;
+    } else if (kt === 'andet') kilde = val('m-andet').trim();
+    var data = { handling: 'gem', maaned: ui.maalMdr === 'naeste' ? ma.naeste : ma.denne, orig: ui.maalOrig, navn: val('m-navn').trim(), tekst: val('m-tekst').trim(),
+      retning: val('m-retning'), graense: val('m-graense'), enhed: val('m-enhed').trim(), kilde: kilde, nu: kilde ? '' : val('m-nu') };
+    if (!data.navn || !data.tekst) return toast('Skriv navn og mål', '', true);
+    if (data.graense === '') return toast('Skriv en grænse', '', true);
+    submit(btn, 'admin_maal', data, ui.maalOrig ? 'Målet er gemt' : data.navn + ' er tilføjet');
+  }
+
   function stemmerTxt(n) { return n + (n === 1 ? ' stemme' : ' stemmer'); }
   function pageAdminKonkurrencer() {
     var m = A.mdk;
@@ -1316,13 +1393,13 @@
     var fm = S.faellesMaal || { maal: [] };
     var fp = fm.praemie || { praemie: '', antal: Math.max(1, fm.maal.length - 1), ialt: fm.maal.length, naaet: 0 };
     var maalKort = '<h2 class="block-title">Fælles mål</h2>' +
-      '<section class="card" style="margin-bottom:28px"><div class="card-head"><h2 class="card-title">Belønning i ' + mNavn + '</h2><span class="tag' + (fp.opnaaet ? ' ok' : '') + '">' + (fp.naaet || 0) + ' af ' + (fp.ialt || 0) + ' på mål lige nu</span></div>' +
+      '<section class="card" style="margin-bottom:20px"><div class="card-head"><h2 class="card-title">Belønning i ' + mNavn + '</h2><span class="tag' + (fp.opnaaet ? ' ok' : '') + '">' + (fp.naaet || 0) + ' af ' + (fp.ialt || 0) + ' på mål lige nu</span></div>' +
       (fm.maal.length
         ? '<div class="vote-form maal-form">' + ikonFelt('maal-ikon', fp.ikon) + '<input class="input" id="maal-praemie" value="' + esc(fp.praemie) + '" placeholder="fx Teamfrokost">' +
           '<label class="maal-antal">Hvis vi når <input class="input num" type="number" id="maal-antal" min="1" max="' + fp.ialt + '" value="' + fp.antal + '"> ud af ' + fp.ialt + ' mål i ' + mNavn + '</label>' +
           '<button class="btn primary" data-act="maal-praemie-ok">Gem</button></div>' +
-          '<small class="faint">' + (fp.praemie ? 'Gælder ' + mNavn + '.' : 'Ingen belønning for ' + mNavn + ' endnu – medarbejderne ser "Coming soon".') + ' Målene og deres status ligger i fanen Maal.</small>'
-        : '<div class="empty">Læg månedens mål ind i fanen Maal først.</div>') + '</section>';
+          '<small class="faint">' + (fp.praemie ? 'Gælder ' + mNavn + '.' : 'Ingen belønning for ' + mNavn + ' endnu – medarbejderne ser "Coming soon".') + '</small>'
+        : '<div class="empty">Tilføj månedens mål herunder først.</div>') + '</section>' + maalAdminKort();
     return adminHead('Konkurrencer') + maalKort +
       '<h2 class="block-title">Månedens Webber</h2>' + (afsloerKnap(m) ? '<section class="card" style="margin-bottom:20px">' + afsloerKnap(m) + '</section>' : '') +
       '<section class="card" style="margin-bottom:20px"><div class="card-head"><h2 class="card-title">Præmie</h2></div>' +
@@ -2025,6 +2102,17 @@
         closeModal();
         break;
       }
+      case 'maal-mdr': ui.maalMdr = t.dataset.v; render(); break;
+      case 'maal-ny': openMaal(''); break;
+      case 'maal-ret': openMaal(t.dataset.n); break;
+      case 'maal-gem': gemMaal(t); break;
+      case 'maal-fjern':
+        openModal('<h2>Fjern ' + esc(t.dataset.n) + '?</h2><p class="muted">Målet forsvinder fra Fælles mål.</p>' +
+          '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn danger grow" data-act="maal-fjern-ok" data-n="' + esc(t.dataset.n) + '">Fjern</button></div>');
+        break;
+      case 'maal-fjern-ok':
+        submit(t, 'admin_maal', { handling: 'fjern', maaned: ui.maalMdr === 'naeste' ? A.maalAdmin.naeste : A.maalAdmin.denne, orig: t.dataset.n }, 'Målet er fjernet');
+        break;
       case 'maal-praemie-ok':
         iBaggrunden('admin_maal_praemie', { praemie: val('maal-praemie'), antal: val('maal-antal'), ikon: val('maal-ikon') }, 'Belønning gemt');
         break;
@@ -2046,6 +2134,7 @@
     var t = ev.target;
     if (t.dataset.act === 'koeb-til') { gemKoebFelter(); koebState.til = t.value; renderKoeb(); }
     if (t.dataset.act === 'pperson') { ui.postPerson = t.value; ui.postVis = 25; render(); }
+    if (t.id === 'm-kilde') visKildeFelter();
   });
 
   document.addEventListener('input', function (ev) {

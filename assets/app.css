@@ -1023,3 +1023,9 @@ html.tv-fuld .tv .maal-ikon { width: 2.8vw; height: 2.8vw; font-size: 1.4vw; }
 .saldo-doner:hover:not(:disabled) { background: rgba(255,255,255,.24); }
 .saldo-doner:disabled { opacity: .5; }
 .bekraeft-tekst { font-size: 16px; margin: 0 0 10px; }
+
+/* Fælles mål i admin */
+.maal-seg { width: auto; margin-bottom: 0; }
+.maal-seg button { padding: 6px 14px; }
+.m-vis[hidden] { display: none; }
+.modal:has([data-act=maal-gem]) { max-width: 560px; }

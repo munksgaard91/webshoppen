@@ -830,4 +830,24 @@ t('fælles mål lige på grænsen viser 99 % og ikke nået', function () {
   eq([m[1].naaet, m[1].pct], [true, 100]);
   data.Maal = gem;
 });
+t('admin_maal: tilføj, ret, fjern mål for denne og næste måned', function () {
+  var gem = (data.Maal || []).slice();
+  data.Maal = [];
+  var adm = Core.resolveUser(db, { email: 'adm@best-one.dk' }, ['adm@best-one.dk']);
+  var B = Core.resolveUser(db, { email: 'b@best-one.dk' }, []);
+  var ma = Core.handle(db, adm, 'admin_state', {}, env).maalAdmin;
+  Core.handle(db, adm, 'admin_maal', { handling: 'gem', maaned: ma.denne, navn: 'Support', tekst: '20 anmeldelser', retning: 'over', graense: '20', enhed: 'anmeldelser', kilde: '', nu: '12' }, env);
+  Core.handle(db, adm, 'admin_maal', { handling: 'gem', maaned: ma.naeste, navn: 'Support', tekst: '25 anmeldelser', retning: 'over', graense: '25', kilde: 'anmeldelser:Support' }, env);
+  kaster(function () { Core.handle(db, adm, 'admin_maal', { handling: 'gem', maaned: ma.denne, navn: 'support', tekst: 'x', graense: 1 }, env); }, 'allerede');
+  kaster(function () { Core.handle(db, adm, 'admin_maal', { handling: 'gem', maaned: '2020-01', navn: 'X', tekst: 'x', graense: 1 }, env); }, 'denne og næste');
+  kaster(function () { Core.handle(db, B, 'admin_maal', { handling: 'gem', maaned: ma.denne, navn: 'X', tekst: 'x', graense: 1 }, env); }, '');
+  var m = Core.handle(db, B, 'state', {}, env).faellesMaal.maal;
+  eq([m.length, m[0].nu, m[0].graense], [1, 12, 20]);
+  Core.handle(db, adm, 'admin_maal', { handling: 'gem', maaned: ma.denne, orig: 'Support', navn: 'Support', tekst: '20 anmeldelser', retning: 'over', graense: '20', kilde: '', nu: '21' }, env);
+  eq(Core.handle(db, B, 'state', {}, env).faellesMaal.maal[0].naaet, true);
+  Core.handle(db, adm, 'admin_maal', { handling: 'fjern', maaned: ma.denne, orig: 'Support' }, env);
+  eq(Core.handle(db, B, 'state', {}, env).faellesMaal.maal.length, 0);
+  eq(Core.handle(db, adm, 'admin_state', {}, env).maalAdmin.maal.map(function (x) { return x.maaned + x.kilde; }), [ma.naeste + 'anmeldelser:Support']);
+  data.Maal = gem;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);
