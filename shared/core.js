@@ -906,7 +906,7 @@ var Core = (function () {
   }
 
   // Fælles mål i admin (fanen Maal): denne og næste måned. Rækker har intet id – navnet er nøglen inden for måneden.
-  // Fjern tømmer rækken (som gemMaanedRaekke), så intet slettes fysisk i arket.
+  // Fjern tømmer rækken (undtagen måneden), så intet slettes fysisk i arket.
   function naesteMaaned(mk) {
     var p = mk.split('-');
     return maanedKey(new Date(Number(p[0]), Number(p[1]), 1));
@@ -933,7 +933,9 @@ var Core = (function () {
     rows.forEach(function (r) { if (orig && str(r.navn).trim().toLowerCase() === orig) row = r; });
     if (orig && !row) throw err('BAD', 'Målet findes ikke længere.');
     if (data.handling === 'fjern') {
-      db.update('Maal', row, { maaned: '', navn: '', tekst: '', retning: '', graense: '', nu: '', enhed: '', kilde: '' });
+      if (!row) throw err('BAD', 'Målet findes ikke længere.');
+      // Måneden bliver stående, så synken ikke tror, måneden er tom, og kopierer sidste måneds mål ind igen
+      db.update('Maal', row, { navn: '', tekst: '', retning: '', graense: '', nu: '', enhed: '', kilde: '' });
       return { ok: true };
     }
     var navn = str(data.navn).trim().slice(0, 40), tekst = str(data.tekst).trim().slice(0, 80);

@@ -847,6 +847,8 @@ t('admin_maal: tilføj, ret, fjern mål for denne og næste måned', function ()
   eq(Core.handle(db, B, 'state', {}, env).faellesMaal.maal[0].naaet, true);
   Core.handle(db, adm, 'admin_maal', { handling: 'fjern', maaned: ma.denne, orig: 'Support' }, env);
   eq(Core.handle(db, B, 'state', {}, env).faellesMaal.maal.length, 0);
+  eq(data.Maal.filter(function (r) { return r.maaned === ma.denne; }).length, 1, 'måneden bliver stående efter Fjern');
+  kaster(function () { Core.handle(db, adm, 'admin_maal', { handling: 'fjern', maaned: ma.denne, orig: 'Support' }, env); }, 'findes ikke');
   eq(Core.handle(db, adm, 'admin_state', {}, env).maalAdmin.maal.map(function (x) { return x.maaned + x.kilde; }), [ma.naeste + 'anmeldelser:Support']);
   data.Maal = gem;
 });

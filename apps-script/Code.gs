@@ -377,8 +377,8 @@ function syncOptjening(opts) {
     fejl.push('Optjening: ' + (e.message || e));
     console.error('Optjening fejlede', e);
   }
-  // Fælles mål efter låsen: ClickUp og målarket kan tage tid, og kun synken skriver i fanen Maal,
-  // så bestillinger skal ikke vente på dem. En fejl her stopper ikke optjeningen.
+  // Fælles mål efter låsen: ClickUp og målarket kan tage tid, så bestillinger skal ikke vente på dem. Synken skriver
+  // kun i kolonnen nu (admin_maal retter resten under låsen); kopiering til en ny måned tager selv låsen. En fejl her stopper ikke optjeningen.
   try {
     opdaterMaal_(raa, fejl);
     SpreadsheetApp.flush();
@@ -421,11 +421,23 @@ function opdaterMaal_(raa, fejl) {
     return faner[navn];
   }
   // Ny måned uden mål: sidste måneds mål kopieres over (uden tal), så Fælles mål aldrig står tomt. Ret dem bagefter i fanen Maal.
-  var alleMaal = SheetDB.all('Maal');
-  if (!alleMaal.some(function (m) { return String(m.maaned).trim() === mk0; })) {
-    alleMaal.filter(function (m) { return String(m.maaned).trim() === maaneder[1]; }).forEach(function (m) {
-      SheetDB.insert('Maal', { maaned: mk0, navn: m.navn, tekst: m.tekst, retning: m.retning, graense: m.graense, nu: '', enhed: m.enhed, kilde: m.kilde });
-    });
+  // Under låsen, så den ikke skriver i samme række som et mål, admin tilføjer samtidig (admin_maal).
+  var harMaaned = function () { return SheetDB.all('Maal').some(function (m) { return String(m.maaned).trim() === mk0; }); };
+  if (!harMaaned()) {
+    var laas = LockService.getScriptLock();
+    if (laas.tryLock(20000)) {
+      try {
+        SheetDB.nulstil(true);
+        if (!harMaaned()) {
+          SheetDB.all('Maal').filter(function (m) { return String(m.maaned).trim() === maaneder[1] && String(m.navn).trim(); }).forEach(function (m) {
+            SheetDB.insert('Maal', { maaned: mk0, navn: m.navn, tekst: m.tekst, retning: m.retning, graense: m.graense, nu: '', enhed: m.enhed, kilde: m.kilde });
+          });
+          SpreadsheetApp.flush();
+        }
+      } finally {
+        laas.releaseLock();
+      }
+    }
   }
   SheetDB.all('Maal').forEach(function (m) {
     var k = String(m.kilde || '').trim(), mk = String(m.maaned).trim();
