@@ -1304,6 +1304,20 @@
       '<button class="btn primary" data-act="afsloer">🏆 Afslør vinder</button></div>';
   }
 
+  // Begrundelser fra tidligere måneder – foldet sammen, så vinderen ikke ses ved et uheld (fx før afsløringen)
+  function tidligereStemmer(liste) {
+    if (!liste.length) return '';
+    return '<section class="card"><div class="card-head"><h2 class="card-title">Stemmer i tidligere måneder</h2></div>' +
+      liste.map(function (t) {
+        return '<details class="mdk-tidl"><summary><b>' + esc(maanedLabel(t.maaned)) + '</b><span class="faint">' + t.stemmer + ' stemmer' +
+          (t.afsloeret ? '' : ' · ikke afsløret') + '</span></summary><ul class="mdk-tidl-liste">' +
+          t.stilling.map(function (x, i) {
+            return '<li>' + pAvatar(x.initialer, x.initialer, 'mini-av') + '<b>' + (i === 0 ? '🏆 ' : '') + esc(x.navn) + '</b> <span class="faint num">' + x.stemmer + (x.stemmer === 1 ? ' stemme' : ' stemmer') + '</span>' +
+              '<ul class="why-list">' + x.fra.map(function (f) { return '<li><b>' + esc(f.navn) + '</b>' + (f.begrundelse ? ': ' + esc(f.begrundelse) : '') + '</li>'; }).join('') + '</ul></li>';
+          }).join('') + '</ul></details>';
+      }).join('') + '</section>';
+  }
+
   // Konkurrencer: én blok pr. konkurrence – Månedens Webber og belønningen for fælles mål.
   function pageAdminKonkurrencer() {
     var m = A.mdk;
@@ -1331,6 +1345,7 @@
             '</td><td class="r num" style="vertical-align:top">' + x.stemmer + '</td><td class="r faint" style="vertical-align:top">' + dato(x.foerste) + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty">Ingen stemmer endnu.</div>') +
       '<small class="faint">Kun synlig for admin. Ved lighed vinder den, der fik sin første stemme først.</small></section>' +
+      tidligereStemmer(m.tidligere || []) +
       '<section class="card"><div class="card-head"><h2 class="card-title">Tidligere vindere</h2></div>' +
       (m.historik.length ? '<div class="mini-list">' + m.historik.map(function (h) {
         return '<div class="mini">' + pAvatar(h.vinder.initialer, h.vinder.initialer, 'mini-av md') + '<div class="t"><b>' + esc(h.vinder.navn) + '</b><small>' + esc(maanedLabel(h.maaned)) + '</small></div><span class="muted num">' + h.vinder.stemmer + ' af ' + h.stemmer + ' stemmer</span></div>';

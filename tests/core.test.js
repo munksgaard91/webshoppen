@@ -805,4 +805,15 @@ t('gruppen Ny og holdet Seals: kan oprettes, er kollega og kan få donationer', 
   kaster(function () { Core.handle(db, adm, 'admin_bruger', { email: 'demo.nyy@best-one.dk', initialer: 'NYY', navn: 'x', gruppe: 'Praktikant' }, env); }, 'Ukendt gruppe');
   data.Brugere = gemB; data.Posteringer = gemP;
 });
+t('admin ser stemmer og begrundelser fra tidligere måneder', function () {
+  var gemS = (data.Stemmer || []).slice();
+  var nu = env.now(), forrige = new Date(nu.getFullYear(), nu.getMonth() - 1, 15);
+  var fk = forrige.getFullYear() + '-' + ('0' + (forrige.getMonth() + 1)).slice(-2);
+  data.Stemmer = (data.Stemmer || []).concat([{ id: 'tv1', tid: forrige.toISOString(), maaned: fk, fra: 'BBB', til: 'CCC', begrundelse: 'Super hjælpsom' }]);
+  var adm = Core.resolveUser(db, { email: 'adm@best-one.dk' }, ['adm@best-one.dk']);
+  var t0 = Core.handle(db, adm, 'admin_state', {}, env).mdk.tidligere.filter(function (x) { return x.maaned === fk; })[0];
+  eq(t0.stilling.filter(function (x) { return x.initialer === 'CCC'; })[0].fra.filter(function (f) { return f.begrundelse === 'Super hjælpsom'; }).length, 1);
+  eq(typeof t0.afsloeret, 'boolean');
+  data.Stemmer = gemS;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);
