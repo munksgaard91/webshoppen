@@ -609,16 +609,25 @@
   }
   // Belønningen for månedens fælles mål: "Hvis vi når 3 ud af 4 mål i november: Teamfrokost" + hvor mange der er nået lige nu.
   // Ved sidste måned (slut) står resultatet i stedet.
-  function maalPraemie(p, slut, mNavn) {
+  function maalPraemie(p, slut, mNavn, tag) {
     if (!p || !p.ialt) return '';
     var hvad = p.praemie ? esc(p.praemie) : 'Coming soon';
     var status = slut
       ? '<span class="tag ' + (p.opnaaet ? 'ok' : 'annulleret') + '">' + (p.opnaaet ? 'Nået 🎉' : 'Ikke nået') + '</span>'
       : '<span class="tag' + (p.opnaaet ? ' ok' : '') + '">' + p.naaet + ' af ' + p.ialt + ' på mål lige nu</span>';
     // Denne måneds belønning er et stort blåt kort (som saldo-kortet), så man kan se, hvad der er på spil
-    return '<div class="maal-praemie' + (slut ? '' : ' stor') + (p.opnaaet ? ' opnaaet' : '') + '"><span class="mp-ikon" aria-hidden="true">' + praemieIkon(p.ikon, p.praemie) + '</span>' +
-      '<div class="mp-txt">' + (slut ? '' : '<span class="mp-eyebrow">Holdets belønning</span>') + '<small>' + (slut ? p.naaet + ' af ' + p.ialt + ' mål nået · krav ' + p.antal : 'Hvis vi når ' + p.antal + ' ud af ' + p.ialt + ' mål i ' + mNavn) + '</small>' +
-      '<b>' + hvad + '</b></div>' + status + '</div>';
+    return '<' + (tag || 'div') + ' class="maal-praemie' + (slut ? '' : ' stor') + (p.opnaaet ? ' opnaaet' : '') + '"><span class="mp-ikon" aria-hidden="true">' + praemieIkon(p.ikon, p.praemie) + '</span>' +
+      '<div class="mp-txt">' + (slut ? '' : '<span class="mp-eyebrow">Holdets belønning</span>') + '<small>' + (slut ? (mNavn ? cap(mNavn) + ' · ' : '') + p.naaet + ' af ' + p.ialt + ' mål nået · krav ' + p.antal : 'Hvis vi når ' + p.antal + ' ud af ' + p.ialt + ' mål i ' + mNavn) + '</small>' +
+      '<b>' + hvad + '</b></div>' + status + (tag === 'summary' ? '<span class="mp-pil" aria-hidden="true"></span>' : '') + '</' + (tag || 'div') + '>';
+  }
+  // Tidligere måneders resultater – hver måned foldet sammen (kun belønning + Nået/Ikke nået), så siden ikke vokser
+  function tidligereResultater(liste) {
+    if (!liste || !liste.length) return '';
+    return '<h3 class="maal-sub">Tidligere resultater</h3>' + liste.map(function (t) {
+      var mn = MAANEDER[Number(t.maaned.slice(5)) - 1];
+      var p = t.praemie && t.praemie.ialt ? t.praemie : { ialt: t.maal.length, naaet: t.maal.filter(function (m) { return m.naaet; }).length, antal: t.maal.length, praemie: '' };
+      return '<details class="card maal-liste maal-tidl">' + maalPraemie(p, true, mn, 'summary') + t.maal.map(function (m) { return maalRaekke(m, true); }).join('') + '</details>';
+    }).join('');
   }
   function faellesMaal() {
     var f = S.faellesMaal || { maal: [], sidste: { maal: [] } };
@@ -636,7 +645,7 @@
     return '<section class="block" id="faelles-maal"><div class="block-head"><h2 class="block-title">Fælles mål</h2><span class="note">Afgøres 1. ' + naeste + '</span></div>' +
       '<div class="card maal-liste">' + (denne ? maalPraemie(f.praemie, false, mNavn) + denne : '<p class="faint" style="margin:0">Ingen mål for ' + mNavn + ' endnu.</p>') +
       '<div class="maal-ide"><span>💡 Har du en idé til hvad vi skal lave næste gang?</span><button class="btn sm" data-act="forslag" data-type="praemie">' + ico('send') + 'Send forslag</button></div></div>' +
-      (sidste ? '<h3 class="maal-sub">Resultat for ' + MAANEDER[(nu.getMonth() + 11) % 12] + '</h3><div class="card maal-liste">' + maalPraemie(f.sidste.praemie, true) + sidste + '</div>' : '') + '</section>';
+      (f.tidligere ? tidligereResultater(f.tidligere) : sidste ? '<h3 class="maal-sub">Resultat for ' + forrige + '</h3><div class="card maal-liste">' + maalPraemie(f.sidste.praemie, true) + sidste + '</div>' : '') + '</section>';
   }
 
   // TV: fælles mål i stort format til skærmen på kontoret (kan castes fra Chrome). Fuld skærm skjuler menuerne,

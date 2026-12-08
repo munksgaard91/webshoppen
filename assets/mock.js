@@ -1,6 +1,6 @@
 // Demo-backend: kører shared/core.js mod data i localStorage. Bruges kun når API_URL er tom.
 window.Mock = (function () {
-  var KEY = 'webshoppen-demo-v57';
+  var KEY = 'webshoppen-demo-v58';
   var ADMINS = ['demo.admin@best-one.dk'];
 
   var BRUGERE = [
@@ -48,7 +48,19 @@ window.Mock = (function () {
         { maaned: Core.maanedKey(new Date()), navn: 'Afventer online', tekst: 'Under 70 kunder på listen', retning: 'under', graense: 70, nu: 74, enhed: 'kunder' },
         { maaned: Core.maanedKey(new Date()), navn: 'Redaktører', tekst: 'Under 0,7 t produktionstid pr. tekst', retning: 'under', graense: 0.7, nu: 0.65, enhed: 't' },
         { maaned: Core.maanedKey(new Date()), navn: 'Support', tekst: '20 anmeldelser eller flere', retning: 'over', graense: 20, nu: 14, enhed: 'anmeldelser' }
-      ],
+      ].concat([1, 2].reduce(function (ud, n) {
+        // Tidligere måneder (afsluttede resultater) – vises sammenfoldet på forsiden
+        var mk = Core.maanedKey(new Date(new Date().getFullYear(), new Date().getMonth() - n, 1));
+        return ud.concat([
+          { maaned: mk, navn: 'Hjemmeside', tekst: 'Under 6,5 t produktionstid pr. sag', retning: 'under', graense: 6.5, nu: n === 1 ? 6.87 : 6.2, enhed: 't' },
+          { maaned: mk, navn: 'Afventer online', tekst: 'Under 70 kunder på listen', retning: 'under', graense: 70, nu: n === 1 ? 80 : 64, enhed: 'kunder' },
+          { maaned: mk, navn: 'Redaktører', tekst: 'Under 0,7 t produktionstid pr. tekst', retning: 'under', graense: 0.7, nu: 0.63, enhed: 't' },
+          { maaned: mk, navn: 'Support', tekst: '20 anmeldelser eller flere', retning: 'over', graense: 20, nu: n === 1 ? 15 : 22, enhed: 'anmeldelser' }
+        ]);
+      }, [])),
+      MaalPraemie: [1, 2].map(function (n) {
+        return { maaned: Core.maanedKey(new Date(new Date().getFullYear(), new Date().getMonth() - n, 1)), antal: n === 1 ? 4 : 3, praemie: n === 1 ? 'Tager vi ud og spiser i teams' : 'Teamfrokost', ikon: n === 1 ? '🍴' : '🍕' };
+      }),
       Regler: [
         { gruppe: 'Hjemmeside', kilde: 'sager', sats: 1, tekst: '1 Webcoin', navn: 'Per sag' },
         { gruppe: 'Hjemmeside', kilde: 'sager', sats: 15, tekst: '15 Webcoins', navn: 'Klub 15', fra: 15 },

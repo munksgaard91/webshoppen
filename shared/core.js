@@ -391,6 +391,16 @@ var Core = (function () {
     var antal = Math.min(ialt, r && num(r.antal) > 0 ? num(r.antal) : Math.max(1, ialt - 1));
     return { praemie: r ? str(r.praemie).trim() : '', ikon: r ? rensIkon(r.ikon) : '', antal: antal, ialt: ialt, naaet: naaet, opnaaet: ialt > 0 && naaet >= antal };
   }
+  // Resultaterne for de seneste 12 måneder med mål (nyeste først) – forsiden viser dem sammenfoldet
+  function tidligereMaal(db, mk) {
+    var ud = [], m = mk;
+    for (var i = 0; i < 12; i++) {
+      m = forrigeMaaned(m);
+      var st = faellesMaalState(db, m);
+      if (st.maal.length) ud.push(st);
+    }
+    return ud;
+  }
   function faellesMaalState(db, mk) {
     var maal = faellesMaal(db, mk);
     return { maaned: mk, maal: maal, praemie: maalPraemie(db, mk, maal) };
@@ -513,7 +523,7 @@ var Core = (function () {
       annulleret: nyeAnnulleringer(db, me),
       // Mønster til profilbilleder, fx https://leksione.dk/avatar/{ini}.png (Config BILLEDE_URL). Tom = initialer.
       billedeUrl: str(cfgVal(db, 'BILLEDE_URL', '')).trim(),
-      faellesMaal: Object.assign(faellesMaalState(db, maanedKey(nu)), { sidste: faellesMaalState(db, forrigeMaaned(maanedKey(nu))) }),
+      faellesMaal: Object.assign(faellesMaalState(db, maanedKey(nu)), { sidste: faellesMaalState(db, forrigeMaaned(maanedKey(nu))), tidligere: tidligereMaal(db, maanedKey(nu)) }),
       shop: env.shop ? env.shop() : { aaben: true },
       vedligehold: vedligehold(db),
       mdk: (function () {

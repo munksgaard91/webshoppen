@@ -852,4 +852,14 @@ t('admin_maal: tilføj, ret, fjern mål for denne og næste måned', function ()
   eq(Core.handle(db, adm, 'admin_state', {}, env).maalAdmin.maal.map(function (x) { return x.maaned + x.kilde; }), [ma.naeste + 'anmeldelser:Support']);
   data.Maal = gem;
 });
+t('tidligere måneders resultater for fælles mål (nyeste først)', function () {
+  var gem = (data.Maal || []).slice(), n = env.now();
+  var mk = function (k) { return Core.maanedKey(new Date(n.getFullYear(), n.getMonth() - k, 1)); };
+  data.Maal = [{ maaned: mk(1), navn: 'A', tekst: 'a', retning: 'over', graense: 1, nu: 2 }, { maaned: mk(3), navn: 'B', tekst: 'b', retning: 'over', graense: 5, nu: 2 }];
+  var B = Core.resolveUser(db, { email: 'b@best-one.dk' }, []);
+  var t0 = Core.handle(db, B, 'state', {}, env).faellesMaal.tidligere;
+  eq(t0.map(function (x) { return x.maaned; }), [mk(1), mk(3)]);
+  eq([t0[0].praemie.naaet, t0[1].praemie.naaet], [1, 0]);
+  data.Maal = gem;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);

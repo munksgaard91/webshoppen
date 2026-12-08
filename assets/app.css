@@ -1029,3 +1029,12 @@ html.tv-fuld .tv .maal-ikon { width: 2.8vw; height: 2.8vw; font-size: 1.4vw; }
 .maal-seg button { padding: 6px 14px; }
 .m-vis[hidden] { display: none; }
 .modal:has([data-act=maal-gem]) { max-width: 560px; }
+/* Tidligere måneders resultater: foldet sammen, kun belønning + Nået/Ikke nået */
+.maal-tidl { margin-bottom: 10px; }
+.maal-tidl > summary { list-style: none; cursor: pointer; padding: 10px 0; }
+.maal-tidl > summary::-webkit-details-marker { display: none; }
+.maal-tidl:not([open]) > summary { padding-bottom: 10px; }
+.maal-tidl[open] > summary { padding-bottom: 16px; }
+.maal-tidl > summary + .maal-row { border-top: 1px solid var(--line); }
+.maal-tidl .mp-pil { flex: none; width: 9px; height: 9px; margin: 0 6px 4px 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+.maal-tidl[open] .mp-pil { transform: rotate(-135deg); margin-bottom: -4px; }
