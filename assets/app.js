@@ -1420,7 +1420,14 @@
       retning: val('m-retning'), graense: val('m-graense'), enhed: val('m-enhed').trim(), kilde: kilde, nu: kilde ? '' : val('m-nu') };
     if (!data.navn || !data.tekst) return toast('Skriv navn og mål', '', true);
     if (data.graense === '') return toast('Skriv en grænse', '', true);
-    submit(btn, 'admin_maal', data, ui.maalOrig ? 'Målet er gemt' : data.navn + ' er tilføjet');
+    submit(btn, 'admin_maal', data, ui.maalOrig ? 'Målet er gemt' : data.navn + ' er tilføjet', kilde ? 'Henter tallet …' : '').then(function (res) {
+      // Med en kilde står tallet tomt, til synken har kørt – hent det med det samme i baggrunden
+      if (!res || !kilde) return;
+      api('admin_sync').then(function (r) {
+        if (!(r && r.optaget)) toast('Tallet er hentet', data.navn);
+        return refresh();
+      }).catch(function () { /* næste timesynk henter det */ });
+    });
   }
 
   function stemmerTxt(n) { return n + (n === 1 ? ' stemme' : ' stemmer'); }
