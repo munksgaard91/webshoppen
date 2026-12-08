@@ -1359,25 +1359,55 @@
     var k = x ? x.kilde : '', kt = x ? kildeType(k) : '';
     var cu = /^clickup:/.test(k) ? k.split(':') : [];
     ui.maalOrig = x ? x.navn : '';
-    openModal('<h2>' + (x ? 'Ret ' + esc(x.navn) : 'Tilføj mål') + ' <span class="faint" style="font-weight:500">· ' + MAANEDER[Number(mk.slice(5)) - 1] + '</span></h2>' +
-      '<div class="row-2"><div class="field"><label for="m-navn">Navn</label><input class="input" id="m-navn" maxlength="40" value="' + esc(x ? x.navn : '') + '" placeholder="Fx Support"></div>' +
-      '<div class="field"><label for="m-tekst">Målet</label><input class="input" id="m-tekst" maxlength="80" value="' + esc(x ? x.tekst : '') + '" placeholder="Fx 20 anmeldelser eller flere"></div></div>' +
-      '<div class="row-2"><div class="field"><label for="m-retning">Nået når tallet er</label><select class="input" id="m-retning"><option value="over"' + (x && x.retning === 'under' ? '' : ' selected') + '>Grænsen eller mere</option><option value="under"' + (x && x.retning === 'under' ? ' selected' : '') + '>Under grænsen</option></select></div>' +
-      '<div class="row-2"><div class="field"><label for="m-graense">Grænse</label><input class="input" id="m-graense" type="number" step="any" value="' + (x ? x.graense : '') + '"></div>' +
-      '<div class="field"><label for="m-enhed">Enhed</label><input class="input" id="m-enhed" maxlength="20" value="' + esc(x ? x.enhed : '') + '" placeholder="Fx t, kunder"></div></div></div>' +
-      '<div class="field"><label for="m-kilde">Tallet hentes fra</label><select class="input" id="m-kilde">' + maalKilder().map(function (o) {
+    var kildeVaelg = '<div class="field"><label for="m-kilde">1. Hvad skal måles?</label><select class="input" id="m-kilde">' + maalKilder().map(function (o) {
         return '<option value="' + esc(o.v) + '"' + (o.v === kt ? ' selected' : '') + '>' + esc(o.t) + '</option>';
-      }).join('') + '</select></div>' +
+      }).join('') + '</select><small class="faint m-hint" id="m-hint"></small></div>' +
       '<div class="row-2 m-vis" data-k="clickup"><div class="field"><label for="m-cu-liste">ClickUp liste-id</label><input class="input" id="m-cu-liste" value="' + esc(cu[1] || '') + '" placeholder="Fx 900800029466"></div>' +
       '<div class="field"><label for="m-cu-status">Status</label><input class="input" id="m-cu-status" value="' + esc(cu.slice(2).join(':')) + '" placeholder="Fx afventer online"></div></div>' +
-      '<div class="field m-vis" data-k="andet"><label for="m-andet">Kilde</label><input class="input" id="m-andet" maxlength="120" value="' + esc(kt === 'andet' ? k : '') + '" placeholder="Fx celle:Fane!B4"></div>' +
+      '<div class="field m-vis" data-k="andet"><label for="m-andet">Kilde</label><input class="input" id="m-andet" maxlength="120" value="' + esc(kt === 'andet' ? k : '') + '" placeholder="Fx antal:sager:Hjemmeside eller celle:Fane!B4"></div>';
+    openModal('<h2>' + (x ? 'Ret ' + esc(x.navn) : 'Tilføj mål') + ' <span class="faint" style="font-weight:500">· ' + MAANEDER[Number(mk.slice(5)) - 1] + '</span></h2>' +
+      kildeVaelg +
+      '<div class="field"><label>2. Hvornår er målet nået?</label><div class="m-graense-raekke"><select class="input" id="m-retning"><option value="over"' + (x && x.retning === 'under' ? '' : ' selected') + '>Mindst</option><option value="under"' + (x && x.retning === 'under' ? ' selected' : '') + '>Under</option></select>' +
+      '<input class="input" id="m-graense" type="number" step="any" value="' + (x ? x.graense : '') + '" placeholder="Tal" aria-label="Grænse">' +
+      '<input class="input" id="m-enhed" maxlength="20" value="' + esc(x ? x.enhed : '') + '" placeholder="Enhed, fx sager" aria-label="Enhed"></div></div>' +
       '<div class="field m-vis" data-k=""><label for="m-nu">Tallet lige nu (valgfrit)</label><input class="input" id="m-nu" type="number" step="any" value="' + (x && x.nu !== null ? x.nu : '') + '"></div>' +
+      '<div class="row-2"><div class="field"><label for="m-navn">3. Overskrift på forsiden</label><input class="input" id="m-navn" maxlength="40" value="' + esc(x ? x.navn : '') + '" placeholder="Fx Hjemmeside"></div>' +
+      '<div class="field"><label for="m-tekst">Tekst under overskriften</label><input class="input" id="m-tekst" maxlength="80" value="' + esc(x ? x.tekst : '') + '" placeholder="Fx 50 sager eller flere"></div></div>' +
       '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn primary grow" data-act="maal-gem">' + (x ? 'Gem' : 'Tilføj') + '</button></div>');
-    visKildeFelter();
+    ui.maalTekstAuto = !x;
+    visKildeFelter(!x);
   }
-  function visKildeFelter() {
-    var k = val('m-kilde');
+  // Standard for hver kilde: retning, enhed og en kort forklaring af, hvad der måles
+  function kildeStd(k) {
+    if (k === '') return { hint: 'Du skriver selv tallet – nu eller senere.' };
+    if (k === 'tid:Web:Hjemmeside+Redesign') return { retning: 'under', enhed: 't', hint: 'Gennemsnitlig produktionstid pr. sag i måneden (timer).' };
+    if (k === 'tid:Tekst:Tekster') return { retning: 'under', enhed: 't', hint: 'Gennemsnitlig produktionstid pr. tekst i måneden (timer).' };
+    var a = /^antal:(\w+)$/.exec(k);
+    if (a) return { retning: 'over', enhed: a[1], hint: 'Alle ' + a[1] + ' i måneden tilsammen.' };
+    var g = /^anmeldelser:(.+)$/.exec(k);
+    if (g) return { retning: 'over', enhed: 'anmeldelser', hint: 'Anmeldelser fra ' + g[1] + ' i måneden.' };
+    if (k === 'clickup') return { retning: 'under', enhed: 'kunder', hint: 'Antal opgaver med statussen på listen lige nu.' };
+    return { hint: 'Til særlige kilder – fx antal:sager:Hjemmeside (kun én gruppe).' };
+  }
+  // saet = kilden er lige valgt: retning og enhed sættes efter kilden
+  function visKildeFelter(saet) {
+    var k = val('m-kilde'), std = kildeStd(k);
     document.querySelectorAll('.m-vis').forEach(function (el) { el.hidden = el.dataset.k !== k; });
+    var h = document.getElementById('m-hint');
+    if (h) h.textContent = std.hint || '';
+    if (saet) {
+      if (std.retning) document.getElementById('m-retning').value = std.retning;
+      if (std.enhed !== undefined) document.getElementById('m-enhed').value = std.enhed;
+      autoTekst();
+    }
+  }
+  // Teksten under overskriften følger grænsen ("50 sager eller flere" / "Under 6,5 t"), indtil admin selv skriver i den
+  function autoTekst() {
+    if (!ui.maalTekstAuto) return;
+    var g = val('m-graense').trim(), e = val('m-enhed').trim(), t = document.getElementById('m-tekst');
+    if (!t || !g) return;
+    var tal = decimal(Number(g)) + (e ? ' ' + e : '');
+    t.value = val('m-retning') === 'under' ? 'Under ' + tal : tal + ' eller flere';
   }
   function gemMaal(btn) {
     var ma = A.maalAdmin, kt = val('m-kilde'), kilde = kt;
@@ -2145,11 +2175,14 @@
     var t = ev.target;
     if (t.dataset.act === 'koeb-til') { gemKoebFelter(); koebState.til = t.value; renderKoeb(); }
     if (t.dataset.act === 'pperson') { ui.postPerson = t.value; ui.postVis = 25; render(); }
-    if (t.id === 'm-kilde') visKildeFelter();
+    if (t.id === 'm-kilde') visKildeFelter(true);
+    if (t.id === 'm-retning') autoTekst();
   });
 
   document.addEventListener('input', function (ev) {
     var t = ev.target;
+    if (t.id === 'm-graense' || t.id === 'm-enhed') autoTekst();
+    if (t.id === 'm-tekst') ui.maalTekstAuto = false;
     if (t.dataset.search) {
       var q = t.value.trim().toLowerCase();
       document.querySelectorAll('tr[data-q]').forEach(function (tr) {
