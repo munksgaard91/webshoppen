@@ -597,10 +597,6 @@ body::after { bottom: -35vmax; right: -20vmax; background: radial-gradient(circl
 .vote-form + .vote-why { margin-top: 0; }
 .mdk .vote-form:first-of-type { margin-bottom: 10px; }
 .voted q { display: block; font-style: italic; color: var(--muted); margin-top: 4px; font-size: 14px; }
-.mdk-tidl { border-top: 1px solid var(--line); padding: 10px 0; }
-.mdk-tidl:first-of-type { border-top: 0; }
-.mdk-tidl summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; white-space: nowrap; }
-.mdk-tidl-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; }
 .why-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
 
 /* Min profil v3: topkort, nøgletal, faner og én liste */

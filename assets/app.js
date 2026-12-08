@@ -1304,24 +1304,14 @@
       '<button class="btn primary" data-act="afsloer">🏆 Afslør vinder</button></div>';
   }
 
-  // Begrundelser fra tidligere måneder – foldet sammen, så vinderen ikke ses ved et uheld (fx før afsløringen)
-  function tidligereStemmer(liste) {
-    if (!liste.length) return '';
-    return '<section class="card"><div class="card-head"><h2 class="card-title">Stemmer i tidligere måneder</h2></div>' +
-      liste.map(function (t) {
-        return '<details class="mdk-tidl"><summary><b>' + esc(maanedLabel(t.maaned)) + '</b><span class="faint">' + t.stemmer + ' stemmer' +
-          (t.afsloeret ? '' : ' · ikke afsløret') + '</span></summary><ul class="mdk-tidl-liste">' +
-          t.stilling.map(function (x, i) {
-            return '<li>' + pAvatar(x.initialer, x.initialer, 'mini-av') + '<b>' + (i === 0 ? '🏆 ' : '') + esc(x.navn) + '</b> <span class="faint num">' + x.stemmer + (x.stemmer === 1 ? ' stemme' : ' stemmer') + '</span>' +
-              '<ul class="why-list">' + x.fra.map(function (f) { return '<li><b>' + esc(f.navn) + '</b>' + (f.begrundelse ? ': ' + esc(f.begrundelse) : '') + '</li>'; }).join('') + '</ul></li>';
-          }).join('') + '</ul></details>';
-      }).join('') + '</section>';
-  }
-
   // Konkurrencer: én blok pr. konkurrence – Månedens Webber og belønningen for fælles mål.
   function pageAdminKonkurrencer() {
     var m = A.mdk;
     var mNavn = MAANEDER[Number(m.maaned.slice(5)) - 1];
+    // Indtil sidste måned er afsløret, vises dens stilling og begrundelser i stedet for den nuværende måneds
+    var v = m.venter || null, stilling = v ? v.stilling : m.stilling;
+    var sNavn = v ? MAANEDER[Number(v.maaned.slice(5)) - 1] : mNavn;
+    var sAfgivet = stilling.reduce(function (sum, x) { return sum + x.stemmer; }, 0);
     var fm = S.faellesMaal || { maal: [] };
     var fp = fm.praemie || { praemie: '', antal: Math.max(1, fm.maal.length - 1), ialt: fm.maal.length, naaet: 0 };
     var maalKort = '<h2 class="block-title">Fælles mål</h2>' +
@@ -1337,15 +1327,14 @@
       '<section class="card" style="margin-bottom:20px"><div class="card-head"><h2 class="card-title">Præmie</h2></div>' +
       '<div class="vote-form">' + ikonFelt('mdk-ikon', m.praemieIkon) + '<input class="input" id="mdk-praemie" value="' + esc(m.praemie) + '" placeholder="fx 50 Webcoins"><button class="btn primary" data-act="mdk-praemie-ok">Gem</button></div>' +
       '<small class="faint">' + (m.praemie ? 'Gælder ' + mNavn + '.' : 'Ingen præmie for ' + mNavn + ' endnu – medarbejderne ser "Coming soon".') + ' Præmien nulstilles hver måned. Webcoins udbetales, når du trykker Afslør.</small></section>' +
-      '<div class="adm-stak" style="margin-top:0"><section class="card"><div class="card-head"><h2 class="card-title">Stilling i ' + mNavn + '</h2><span class="tag">' + m.afgivet + ' stemmer</span></div>' +
-      (m.stilling.length ? '<div class="table-wrap"><table><thead><tr><th>#</th><th>Kollega</th><th class="r">Stemmer</th><th class="r">Første stemme</th></tr></thead><tbody>' +
-        m.stilling.map(function (x, i) {
+      '<div class="adm-stak" style="margin-top:0"><section class="card"><div class="card-head"><h2 class="card-title">Stilling i ' + sNavn + '</h2><span class="tag">' + (v ? sAfgivet + ' stemmer · ikke afsløret' : m.afgivet + ' stemmer') + '</span></div>' +
+      (stilling.length ? '<div class="table-wrap"><table><thead><tr><th>#</th><th>Kollega</th><th class="r">Stemmer</th><th class="r">Første stemme</th></tr></thead><tbody>' +
+        stilling.map(function (x, i) {
           return '<tr><td>' + (i === 0 ? '🏆' : i + 1) + '</td><td>' + pAvatar(x.initialer, x.initialer, 'mini-av') + '<b>' + esc(x.navn) + '</b>' +
             '<ul class="why-list">' + x.fra.map(function (f) { return '<li><b>' + esc(f.navn) + '</b>' + (f.begrundelse ? ': ' + esc(f.begrundelse) : '') + '</li>'; }).join('') + '</ul>' +
             '</td><td class="r num" style="vertical-align:top">' + x.stemmer + '</td><td class="r faint" style="vertical-align:top">' + dato(x.foerste) + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty">Ingen stemmer endnu.</div>') +
-      '<small class="faint">Kun synlig for admin. Ved lighed vinder den, der fik sin første stemme først.</small></section>' +
-      tidligereStemmer(m.tidligere || []) +
+      '<small class="faint">Kun synlig for admin. Ved lighed vinder den, der fik sin første stemme først.' + (v ? ' Stillingen i ' + mNavn + ' (' + m.afgivet + (m.afgivet === 1 ? ' stemme' : ' stemmer') + ') vises, når ' + sNavn + ' er afsløret.' : '') + '</small></section>' +
       '<section class="card"><div class="card-head"><h2 class="card-title">Tidligere vindere</h2></div>' +
       (m.historik.length ? '<div class="mini-list">' + m.historik.map(function (h) {
         return '<div class="mini">' + pAvatar(h.vinder.initialer, h.vinder.initialer, 'mini-av md') + '<div class="t"><b>' + esc(h.vinder.navn) + '</b><small>' + esc(maanedLabel(h.maaned)) + '</small></div><span class="muted num">' + h.vinder.stemmer + ' af ' + h.stemmer + ' stemmer</span></div>';

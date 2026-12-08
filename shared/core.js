@@ -1128,13 +1128,10 @@ var Core = (function () {
         return { id: str(p.id), tid: str(p.tid), initialer: str(p.initialer), navn: navne[p.initialer] || p.initialer, type: str(p.type), beloeb: num(p.beloeb), tekst: str(p.tekst), maaned: postMaaned(p) };
       }),
       mdk: (function () {
-        var mk = maanedKey(nu), hist = [], tidligere = [], m = mk;
+        var mk = maanedKey(nu), hist = [], m = mk;
         var afgivet = db.all('Stemmer').filter(function (v) { return str(v.maaned) === mk; }).length;
         for (var i = 0; i < 6; i++) {
           m = forrigeMaaned(m);
-          // Alle stemmer med begrundelser for de seneste måneder (også før afsløring – UI'et folder dem sammen)
-          var alle = mdkStilling(db, m);
-          if (alle.length) tidligere.push({ maaned: m, afsloeret: erAfsloeret(db, m), stilling: alle, stemmer: alle.reduce(function (s, x) { return s + x.stemmer; }, 0) });
           // En vinder står ikke i historikken, før den er afsløret (så skærmen ikke afslører den før briefingen)
           if (!erAfsloeret(db, m)) continue;
           var st = mdkStilling(db, m);
@@ -1143,7 +1140,9 @@ var Core = (function () {
         var sidst = uafsloeretMaaned(db, mk) || forrigeMaaned(mk), sVinder = mdkStilling(db, sidst)[0] || null;
         var afsloer = { maaned: sidst, praemie: mdkPraemie(db, sidst), vinder: sVinder ? { initialer: sVinder.initialer, navn: sVinder.navn, stemmer: sVinder.stemmer } : null,
           afsloeret: erAfsloeret(db, sidst) };
-        return { maaned: mk, stilling: mdkStilling(db, mk), afgivet: afgivet, praemie: mdkPraemie(db, mk), praemieIkon: mdkPraemieIkon(db, mk), historik: hist, tidligere: tidligere, afsloer: afsloer };
+        return { maaned: mk, stilling: mdkStilling(db, mk), afgivet: afgivet, praemie: mdkPraemie(db, mk), praemieIkon: mdkPraemieIkon(db, mk), historik: hist, afsloer: afsloer,
+          // Stillingen (med begrundelser) for den måned, der venter på at blive afsløret – vises i stedet for den nuværende indtil da
+          venter: afsloer.vinder && !afsloer.afsloeret ? { maaned: sidst, stilling: mdkStilling(db, sidst) } : null };
       })(),
       regler: regler(db),
       // Hele menuen inkl. skjulte ("Tidligere varer") til Lager under Bestillinger
