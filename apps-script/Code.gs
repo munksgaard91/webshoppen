@@ -418,6 +418,13 @@ function opdaterMaal_(raa, fejl) {
     }
     return faner[navn];
   }
+  // Ny måned uden mål: sidste måneds mål kopieres over (uden tal), så Fælles mål aldrig står tomt. Ret dem bagefter i fanen Maal.
+  var alleMaal = SheetDB.all('Maal');
+  if (!alleMaal.some(function (m) { return String(m.maaned).trim() === mk0; })) {
+    alleMaal.filter(function (m) { return String(m.maaned).trim() === maaneder[1]; }).forEach(function (m) {
+      SheetDB.insert('Maal', { maaned: mk0, navn: m.navn, tekst: m.tekst, retning: m.retning, graense: m.graense, nu: '', enhed: m.enhed, kilde: m.kilde });
+    });
+  }
   SheetDB.all('Maal').forEach(function (m) {
     var k = String(m.kilde || '').trim(), mk = String(m.maaned).trim();
     if (!k || maaneder.indexOf(mk) < 0) return;

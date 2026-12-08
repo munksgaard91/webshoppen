@@ -685,7 +685,7 @@ body::after { bottom: -35vmax; right: -20vmax; background: radial-gradient(circl
 .mdk-spot .saldo-deco .b-mark { height: 220px; right: -40px; bottom: -60px; }
 .mdk-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
 .mdk-winner { position: relative; margin-top: 6px; }
-.mdk-crown { position: absolute; top: -18px; left: 50%; transform: translateX(-50%) rotate(-8deg); font-size: 26px; }
+.mdk-crown { position: absolute; z-index: 2; top: -22px; left: 50%; transform: translateX(-50%) rotate(-8deg); font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25)); }
 .mdk-avatar { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 26px; background: rgba(255, 255, 255, .16); color: #fff; border: 3px solid rgba(255, 255, 255, .5); }
 .mdk-avatar.empty { font-size: 32px; opacity: .8; }
 .mdk-avatar.sm { width: 40px; height: 40px; font-size: 13px; border-width: 2px; background: var(--brand-soft); color: var(--brand); border-color: transparent; }

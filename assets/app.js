@@ -1305,6 +1305,7 @@
   }
 
   // Konkurrencer: én blok pr. konkurrence – Månedens Webber og belønningen for fælles mål.
+  function stemmerTxt(n) { return n + (n === 1 ? ' stemme' : ' stemmer'); }
   function pageAdminKonkurrencer() {
     var m = A.mdk;
     var mNavn = MAANEDER[Number(m.maaned.slice(5)) - 1];
@@ -1327,7 +1328,7 @@
       '<section class="card" style="margin-bottom:20px"><div class="card-head"><h2 class="card-title">Præmie</h2></div>' +
       '<div class="vote-form">' + ikonFelt('mdk-ikon', m.praemieIkon) + '<input class="input" id="mdk-praemie" value="' + esc(m.praemie) + '" placeholder="fx 50 Webcoins"><button class="btn primary" data-act="mdk-praemie-ok">Gem</button></div>' +
       '<small class="faint">' + (m.praemie ? 'Gælder ' + mNavn + '.' : 'Ingen præmie for ' + mNavn + ' endnu – medarbejderne ser "Coming soon".') + ' Præmien nulstilles hver måned. Webcoins udbetales, når du trykker Afslør.</small></section>' +
-      '<div class="adm-stak" style="margin-top:0"><section class="card"><div class="card-head"><h2 class="card-title">Stilling i ' + sNavn + '</h2><span class="tag">' + (v ? sAfgivet + ' stemmer · ikke afsløret' : m.afgivet + ' stemmer') + '</span></div>' +
+      '<div class="adm-stak" style="margin-top:0"><section class="card"><div class="card-head"><h2 class="card-title">Stilling i ' + sNavn + '</h2><span class="tag">' + (v ? stemmerTxt(sAfgivet) + ' · ikke afsløret' : stemmerTxt(m.afgivet)) + '</span></div>' +
       (stilling.length ? '<div class="table-wrap"><table><thead><tr><th>#</th><th>Kollega</th><th class="r">Stemmer</th><th class="r">Første stemme</th></tr></thead><tbody>' +
         stilling.map(function (x, i) {
           return '<tr><td>' + (i === 0 ? '🏆' : i + 1) + '</td><td>' + pAvatar(x.initialer, x.initialer, 'mini-av') + '<b>' + esc(x.navn) + '</b>' +
