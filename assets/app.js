@@ -611,7 +611,7 @@
   // Ved sidste måned (slut) står resultatet i stedet.
   function maalPraemie(p, slut, mNavn, tag) {
     if (!p || !p.ialt) return '';
-    var hvad = p.praemie ? esc(p.praemie) : 'Coming soon';
+    var hvad = p.praemie ? esc(p.praemie) : slut ? 'Ingen belønning' : 'Coming soon'; // en afsluttet måned uden belønning kommer ikke
     var status = slut
       ? '<span class="tag ' + (p.opnaaet ? 'ok' : 'annulleret') + '">' + (p.opnaaet ? 'Nået 🎉' : 'Ikke nået') + '</span>'
       : '<span class="tag' + (p.opnaaet ? ' ok' : '') + '">' + p.naaet + ' af ' + p.ialt + ' på mål lige nu</span>';
