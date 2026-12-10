@@ -29,9 +29,8 @@ var SORTIMENT = {
     { id: 'andet', navn: 'Andet?', ikon: '💡', pris: 0, kostpris: 0, snart: true }
   ],
 
-  // Kun Webcoins (2026-11-22, model B): snit ca. 21,3 Webcoins tilbage pr. drej til 25 (85 %),
-  // 33 % af drejene giver mindst prisen tilbage, 22 % giver mere. Hovedpræmien (125) ca. hvert 50. drej.
-  // RTP 96 % (2026-12-10): i snit 24 af 25 Webcoins tilbage pr. drej – som en almindelig spilleautomat (før 85 %)
+  // Kun Webcoins. RTP 96 % (2026-12-10, før 85 %): i snit 24 af 25 Webcoins tilbage pr. drej – som en almindelig
+  // spilleautomat. 38,8 % af drejene giver mindst prisen tilbage, Nitte 9,5 %. Hovedpræmien (125) ca. hvert 40. drej.
   hjul: [
     { id: 'h-125', navn: '125 Webcoins', ikon: '🏆', type: 'webcoins', beloeb: 125, vaegt: 25 },
     { id: 'h-nitte', navn: 'Nitte', ikon: '❌', type: 'intet', vaegt: 95 },

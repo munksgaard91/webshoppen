@@ -906,8 +906,15 @@
     var el = document.getElementById('fredag-ur');
     if (!el) return;
     el.textContent = nedtaelling(el.dataset.slut);
-    // Kl. 16 forsvinder drejet – hent state igen, så knappen låses (én gang)
-    if (new Date(el.dataset.slut) <= Date.now() && !ui.fredagSlut) { ui.fredagSlut = true; refresh().catch(function () {}).then(function () { ui.fredagSlut = false; }); }
+    // Kl. 16 forsvinder drejet: lås knappen lokalt (én gang pr. fredag) og tegn kun hjulet igen – resten af siden
+    // (fx en halvskrevet begrundelse) røres ikke. Backend afviser alligevel et udløbet drej.
+    var slut = el.dataset.slut, h = S && S.hjul;
+    if (new Date(slut) > Date.now() || ui.fredagSlut === slut || !h || !h.fredag || ui.spinning || ui.koeb) return;
+    ui.fredagSlut = slut;
+    if (h.fredag.klar) h.klar = Math.max(0, h.klar - 1);
+    h.fredag = { aktiv: false, brugt: false, klar: false, slut: '', tekst: h.fredag.tekst };
+    var sek = el.closest('section');
+    if (sek) sek.outerHTML = lucky(ui.luckyKan);
   }, 1000);
 
   // Drej-knappen låses op med det samme; købet/oplåsningen gemmes i baggrunden (ui.koeb). Trykker man Drej, før det er
@@ -936,6 +943,7 @@
   }
 
   function lucky(kanKoebe) {
+    ui.luckyKan = kanKoebe;
     var h = S.hjul;
     if (!h || !h.felter.length) return '';
     var klar = h.klar > 0;
@@ -1393,7 +1401,7 @@
         return '<div class="adm-row"><div class="adm-main"><b>' + esc(x.navn) + '</b> <span class="faint">· ' + esc(x.tekst) + '</span>' +
           '<small class="faint">' + (x.retning === 'under' ? 'Under ' : 'Mindst ') + decimal(x.graense) + e + ' · Nu: ' + (x.nu === null ? '–' : decimal(x.nu) + e) + ' · ' + esc(kildeTekst(x.kilde)) + '</small></div>' +
           '<div class="row-acts"><button class="btn sm" data-act="maal-ret" data-n="' + esc(x.navn) + '">Ret</button><button class="btn danger sm" data-act="maal-fjern" data-n="' + esc(x.navn) + '">Fjern</button></div></div>';
-      }).join('') + '</div>' : '<div class="empty">Ingen mål for ' + navn(mk) + ' endnu.' + (ui.maalMdr === 'naeste' ? ' Ellers kopieres ' + navn(ma.denne) + 's mål over, når måneden starter.' : '') + '</div>') +
+      }).join('') + '</div>' : '<div class="empty">Ingen mål for ' + navn(mk) + ' endnu.' + (ui.maalMdr === 'naeste' && !(ma.harRaekker || {})[mk] ? ' Ellers kopieres ' + navn(ma.denne) + 's mål over, når måneden starter.' : '') + '</div>') +
       '<div class="row-acts" style="margin-top:12px"><button class="btn primary sm" data-act="maal-ny">+ Tilføj mål</button></div>' +
       '<small class="faint">Tal med en kilde hentes ved hver synk (↻ Hentet øverst henter med det samme).</small></section>';
   }
@@ -1441,6 +1449,7 @@
     var h = document.getElementById('m-hint');
     if (h) h.textContent = std.hint || '';
     if (saet) {
+      ui.maalTekstAuto = true;
       if (std.retning) document.getElementById('m-retning').value = std.retning;
       if (std.enhed !== undefined) document.getElementById('m-enhed').value = std.enhed;
       autoTekst();
@@ -1465,12 +1474,22 @@
       retning: val('m-retning'), graense: val('m-graense'), enhed: val('m-enhed').trim(), kilde: kilde, nu: kilde ? '' : val('m-nu') };
     if (!data.navn || !data.tekst) return toast('Skriv navn og mål', '', true);
     if (data.graense === '') return toast('Skriv en grænse', '', true);
-    submit(btn, 'admin_maal', data, ui.maalOrig ? 'Målet er gemt' : data.navn + ' er tilføjet', kilde ? 'Henter tallet …' : '').then(function (res) {
-      // Med en kilde står tallet tomt, til synken har kørt – hent det med det samme i baggrunden
-      if (!res || !kilde) return;
+    // Ny/ændret kilde i denne måned: tallet står tomt, til synken har kørt – hent det med det samme i baggrunden.
+    // Næste måneds tal hentes først, når måneden starter (synken tager kun denne og sidste måned).
+    var foer = null;
+    ma.maal.forEach(function (x) { if (x.maaned === data.maaned && ui.maalOrig && x.navn.toLowerCase() === String(ui.maalOrig).toLowerCase()) foer = x; });
+    var hent = !!kilde && data.maaned === ma.denne && (!foer || foer.kilde !== kilde);
+    var naeste = !!kilde && data.maaned !== ma.denne && (!foer || foer.kilde !== kilde);
+    submit(btn, 'admin_maal', data, ui.maalOrig ? 'Målet er gemt' : data.navn + ' er tilføjet', hent ? 'Henter tallet …' : naeste ? 'Tallet hentes, når måneden starter.' : '').then(function (res) {
+      if (!res || !hent) return;
       api('admin_sync').then(function (r) {
-        if (!(r && r.optaget)) toast('Tallet er hentet', data.navn);
-        return refresh();
+        if (r && r.optaget) return;
+        return refresh().then(function () {
+          var ny = null;
+          (A.maalAdmin.maal || []).forEach(function (x) { if (x.maaned === data.maaned && x.navn === data.navn) ny = x; });
+          if (ny && ny.nu !== null) toast('Tallet er hentet', data.navn);
+          else toast('Tallet kunne ikke hentes', 'Tjek kilden – se Synk-status øverst.', true);
+        });
       }).catch(function () { /* næste timesynk henter det */ });
     });
   }

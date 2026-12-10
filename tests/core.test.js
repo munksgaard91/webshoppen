@@ -890,6 +890,7 @@ t('gratis fredagsdrej: kun fredag 08–16, én gang, forsvinder kl. 16', functio
   env.now = function () { return new Date(2026, 11, 18, 16, 0); };
   st = Core.handle(db, B, 'state', {}, env);
   eq([st.hjul.klar, st.hjul.fredag.aktiv], [0, false]);
+  kaster(function () { Core.handle(db, B, 'spin', {}, env); }, 'udløb kl. 16:00');
   kaster(function () { Core.handle(db, B, 'spin', {}, env); }, 'Køb et drej');
   // Et udløbet fredagsdrej spærrer ikke for at købe et drej
   Core.handle(db, B, 'koeb_drej', {}, env);
@@ -898,5 +899,17 @@ t('gratis fredagsdrej: kun fredag 08–16, én gang, forsvinder kl. 16', functio
   env.now = function () { return new Date(2026, 11, 25, 10, 0); };
   kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'Brug dit drej');
   env.now = gemNow; data.Spil = gemS; data.Posteringer = gemP;
+});
+t('mål: grænse skal være et tal, og fjernede mål tæller som rækker i måneden', function () {
+  var gemNow = env.now, gemM = data.Maal ? data.Maal.slice() : [];
+  env.now = function () { return new Date(2026, 11, 10, 12, 0); };
+  var ADM = Core.resolveUser(db, { email: 'demo.admin@best-one.dk', name: 'Demo Admin' }, ['demo.admin@best-one.dk']);
+  kaster(function () { Core.handle(db, ADM, 'admin_maal', { handling: 'gem', maaned: '2027-01', navn: 'X', tekst: 'x', graense: 'abc' }, env); }, 'tal');
+  Core.handle(db, ADM, 'admin_maal', { handling: 'gem', maaned: '2027-01', navn: 'X', tekst: 'x', graense: '6,5' }, env);
+  eq(Core.handle(db, ADM, 'admin_state', {}, env).maalAdmin.harRaekker['2027-01'], true);
+  Core.handle(db, ADM, 'admin_maal', { handling: 'fjern', maaned: '2027-01', orig: 'X' }, env);
+  var ma = Core.handle(db, ADM, 'admin_state', {}, env).maalAdmin;
+  eq([ma.harRaekker['2027-01'], ma.maal.filter(function (m) { return m.maaned === '2027-01'; }).length], [true, 0]);
+  env.now = gemNow; data.Maal = gemM;
 });
 print('OK: ' + ok + '  FEJL: ' + fejl);

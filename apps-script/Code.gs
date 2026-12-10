@@ -439,6 +439,7 @@ function opdaterMaal_(raa, fejl) {
       }
     }
   }
+  var nye = [];
   SheetDB.all('Maal').forEach(function (m) {
     var k = String(m.kilde || '').trim(), mk = String(m.maaned).trim();
     if (!k || maaneder.indexOf(mk) < 0) return;
@@ -467,12 +468,30 @@ function opdaterMaal_(raa, fejl) {
       } else if (d[0] === 'clickup') {
         v = clickupAntal_(conf, d[1], d.slice(2).join(':'));
       }
-      if (v !== null && (String(m.nu) === '' || v !== Number(m.nu))) SheetDB.update('Maal', m, { nu: v });
+      if (v !== null) nye.push({ maaned: mk, navn: String(m.navn).trim(), kilde: k, v: v });
     } catch (e) {
       console.error('Mål ' + m.navn + ' fejlede: ' + e);
       if (fejl) fejl.push('Fælles mål "' + m.navn + '": ' + (e.message || e));
     }
   });
+  if (!nye.length) return;
+  // Tallene skrives under låsen fra friske rækker – kun hvor målet stadig har samme måned, navn og kilde
+  // (admin kan have rettet eller fjernet det, mens kilderne blev læst).
+  var laas2 = LockService.getScriptLock();
+  if (!laas2.tryLock(20000)) { if (fejl) fejl.push('Fælles mål: arket var optaget – tallene opdateres ved næste synk'); return; }
+  try {
+    SheetDB.nulstil(true);
+    var rk = SheetDB.all('Maal');
+    nye.forEach(function (n) {
+      rk.forEach(function (m) {
+        if (String(m.maaned).trim() !== n.maaned || String(m.navn).trim() !== n.navn || String(m.kilde || '').trim() !== n.kilde) return;
+        if (String(m.nu) === '' || n.v !== Number(m.nu)) SheetDB.update('Maal', m, { nu: n.v });
+      });
+    });
+    SpreadsheetApp.flush();
+  } finally {
+    laas2.releaseLock();
+  }
 }
 
 // Antal opgaver (uden underopgaver) med en bestemt status på en ClickUp-liste. 100 pr. side.

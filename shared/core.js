@@ -924,7 +924,10 @@ var Core = (function () {
   function maalAdminListe(db, nu) {
     var mk = maanedKey(nu), nk = naesteMaaned(mk), rows = [];
     try { rows = db.all('Maal'); } catch (e) { rows = []; }
-    return { denne: mk, naeste: nk, maal: rows.filter(function (r) {
+    // Måneder med rækker i Maal (også fjernede mål) – så kopierer synken ikke sidste måneds mål over
+    var harRaekker = {};
+    rows.forEach(function (r) { var m = str(r.maaned).trim(); if (m === mk || m === nk) harRaekker[m] = true; });
+    return { denne: mk, naeste: nk, harRaekker: harRaekker, maal: rows.filter(function (r) {
       var m = str(r.maaned).trim();
       return (m === mk || m === nk) && str(r.navn).trim();
     }).map(function (r) {
@@ -953,7 +956,7 @@ var Core = (function () {
     if (!tekst) throw err('BAD', 'Skriv selve målet.');
     rows.forEach(function (r) { if (r !== row && str(r.navn).trim().toLowerCase() === navn.toLowerCase()) throw err('BAD', 'Der er allerede et mål med det navn.'); });
     var retning = data.retning === 'under' ? 'under' : 'over';
-    if (str(data.graense).trim() === '' || isNaN(num(data.graense))) throw err('BAD', 'Skriv grænsen som et tal.');
+    if (!/^-?\d+([.,]\d+)?$/.test(str(data.graense).trim())) throw err('BAD', 'Skriv grænsen som et tal.');
     var kilde = str(data.kilde).trim().slice(0, 120);
     var obj = { maaned: maaned, navn: navn, tekst: tekst, retning: retning, graense: num(data.graense), enhed: str(data.enhed).trim().slice(0, 20), kilde: kilde };
     // Uden kilde skriver admin selv tallet; med kilde henter synken det (ny/ændret kilde = tomt, til synken har kørt)
@@ -1023,9 +1026,11 @@ var Core = (function () {
   }
   // Udløbne fredagsdrej markeres, så de ikke står som "koebt" i arket
   function ryddUdloebne(db, initialer, nu) {
+    var n = 0;
     db.all('Spil').forEach(function (x) {
-      if (ini(x.initialer) === initialer && str(x.status) === 'koebt' && str(x.id).indexOf('fredag:') === 0 && !gyldigtDrej(x, nu)) db.update('Spil', x, { status: 'udloebet' });
+      if (ini(x.initialer) === initialer && str(x.status) === 'koebt' && str(x.id).indexOf('fredag:') === 0 && !gyldigtDrej(x, nu)) { db.update('Spil', x, { status: 'udloebet' }); n++; }
     });
+    return n;
   }
   function gratisDrej(db, me, data, env) {
     kraevBruger(me);
@@ -1065,9 +1070,9 @@ var Core = (function () {
     kraevBruger(me);
     var spil = null;
     var nu0 = env.now();
-    ryddUdloebne(db, me.initialer, nu0);
+    var udloebet = ryddUdloebne(db, me.initialer, nu0);
     db.all('Spil').forEach(function (x) { if (!spil && ini(x.initialer) === me.initialer && gyldigtDrej(x, nu0)) spil = x; });
-    if (!spil) throw err('BAD', 'Køb et drej først.');
+    if (!spil) throw err('BAD', udloebet ? 'Dit fredagsdrej udløb kl. ' + FREDAG.til + '.' : 'Køb et drej først.');
     var fredag = str(spil.id).indexOf('fredag:') === 0;
     var felter = hjulFelter(db, false);
     var total = felter.reduce(function (s, f) { return s + Math.max(0, f.vaegt); }, 0);
