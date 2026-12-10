@@ -1022,7 +1022,15 @@ var Core = (function () {
   function fredagState(db, me, nu) {
     var v = fredagVindue(nu), row = null;
     if (me.initialer && v.aktiv) db.all('Spil').forEach(function (x) { if (str(x.id) === fredagId(v.dato, me.initialer)) row = x; });
-    return { aktiv: v.aktiv, brugt: !!row, klar: !!(row && str(row.status) === 'koebt'), slut: v.aktiv ? v.slut : '', tekst: 'Klar fredag: kl. ' + FREDAG.fra };
+    return { aktiv: v.aktiv, brugt: !!row, klar: !!(row && str(row.status) === 'koebt'), slut: v.aktiv ? v.slut : '', tekst: 'Klar fredag: kl. ' + FREDAG.fra,
+      naeste: naesteFredag(nu) };
+  }
+  // Starten på næste fredagsvindue efter det nuværende (fredag før kl. 8 = i dag; fra kl. 8 = om en uge), til nedtællingen
+  function naesteFredag(nu) {
+    var d = new Date(nu), fra = FREDAG.fra.split(':');
+    var n = (FREDAG.dag - d.getDay() + 7) % 7;
+    if (n === 0 && d.getHours() * 60 + d.getMinutes() >= tilMin(FREDAG.fra)) n = 7;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, Number(fra[0]), Number(fra[1])).toISOString();
   }
   // Udløbne fredagsdrej markeres, så de ikke står som "koebt" i arket
   function ryddUdloebne(db, initialer, nu) {

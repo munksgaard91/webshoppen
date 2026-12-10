@@ -868,13 +868,19 @@ t('gratis fredagsdrej: kun fredag 08–16, én gang, forsvinder kl. 16', functio
   data.Spil = data.Spil.filter(function (x) { return x.initialer !== 'BBB'; });
   env.now = function () { return new Date(2026, 11, 10, 12, 0); }; // torsdag
   var f = Core.handle(db, B, 'state', {}, env).hjul.fredag;
-  eq([f.aktiv, f.tekst], [false, 'Klar fredag: kl. 08:00']);
+  eq([f.aktiv, f.tekst, f.naeste], [false, 'Klar fredag: kl. 08:00', new Date(2026, 11, 11, 8, 0).toISOString()]);
   kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'fredag');
   env.now = function () { return new Date(2026, 11, 11, 7, 59); }; // fredag før 8
   kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'fredag');
   env.now = function () { return new Date(2026, 11, 11, 9, 30); }; // fredag
   var saldo = Core.handle(db, B, 'state', {}, env).stats.saldo;
   eq(Core.handle(db, B, 'state', {}, env).hjul.fredag.aktiv, true);
+  eq(Core.handle(db, B, 'state', {}, env).hjul.fredag.naeste, new Date(2026, 11, 18, 8, 0).toISOString(), 'aktiv → næste uge');
+  env.now = function () { return new Date(2026, 11, 11, 7, 0); };
+  eq(Core.handle(db, B, 'state', {}, env).hjul.fredag.naeste, new Date(2026, 11, 11, 8, 0).toISOString(), 'fredag før 8 → i dag');
+  env.now = function () { return new Date(2026, 11, 12, 10, 0); };
+  eq(Core.handle(db, B, 'state', {}, env).hjul.fredag.naeste, new Date(2026, 11, 18, 8, 0).toISOString(), 'lørdag → næste fredag');
+  env.now = function () { return new Date(2026, 11, 11, 9, 30); };
   Core.handle(db, B, 'gratis_drej', {}, env);
   var st = Core.handle(db, B, 'state', {}, env);
   eq([st.hjul.klar, st.hjul.fredag.brugt, st.hjul.fredag.klar, st.stats.saldo], [1, true, true, saldo], 'gratis – saldoen er uændret');

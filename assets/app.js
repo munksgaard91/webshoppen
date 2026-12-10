@@ -897,22 +897,32 @@
   }
 
   // Nedtælling til fredagsdrejet udløber (t:mm:ss). Opdateres hvert sekund af timeren nedenfor.
-  function nedtaelling(slut) {
-    var ms = Math.max(0, new Date(slut) - Date.now()), sek = Math.floor(ms / 1000);
-    var t = Math.floor(sek / 3600), m = Math.floor(sek % 3600 / 60), x = sek % 60;
-    return t + ':' + ('0' + m).slice(-2) + ':' + ('0' + x).slice(-2);
+  // Nedtælling (t:mm:ss, over et døgn "2 dage 14:22:05"). Opdateres hvert sekund af timeren nedenfor.
+  function nedtaelling(tid) {
+    var ms = Math.max(0, new Date(tid) - Date.now()), sek = Math.floor(ms / 1000);
+    var dg = Math.floor(sek / 86400), t = Math.floor(sek % 86400 / 3600), m = Math.floor(sek % 3600 / 60), x = sek % 60;
+    return (dg ? dg + (dg === 1 ? ' dag ' : ' dage ') + ('0' + t).slice(-2) : t) + ':' + ('0' + m).slice(-2) + ':' + ('0' + x).slice(-2);
   }
+  function plusUge(iso) { var d = new Date(iso); d.setDate(d.getDate() + 7); return d.toISOString(); }
   setInterval(function () {
     var el = document.getElementById('fredag-ur');
     if (!el) return;
-    el.textContent = nedtaelling(el.dataset.slut);
-    // Kl. 16 forsvinder drejet: lås knappen lokalt (én gang pr. fredag) og tegn kun hjulet igen – resten af siden
-    // (fx en halvskrevet begrundelse) røres ikke. Backend afviser alligevel et udløbet drej.
-    var slut = el.dataset.slut, h = S && S.hjul;
-    if (new Date(slut) > Date.now() || ui.fredagSlut === slut || !h || !h.fredag || ui.spinning || ui.koeb) return;
-    ui.fredagSlut = slut;
-    if (h.fredag.klar) h.klar = Math.max(0, h.klar - 1);
-    h.fredag = { aktiv: false, brugt: false, klar: false, slut: '', tekst: h.fredag.tekst };
+    var tid = el.dataset.slut || el.dataset.start;
+    el.textContent = nedtaelling(tid);
+    // Når nedtællingen rammer 0, skiftes knappen lokalt (én gang pr. tidspunkt), og kun hjulet tegnes igen – resten af
+    // siden (fx en halvskrevet begrundelse) røres ikke. Backend afgør stadig, om drejet kan låses op / bruges.
+    var h = S && S.hjul, fr = h && h.fredag;
+    if (new Date(tid) > Date.now() || ui.fredagSkift === tid || !fr || ui.spinning || ui.koeb) return;
+    ui.fredagSkift = tid;
+    if (el.dataset.slut) {
+      // Kl. 16: drejet forsvinder
+      if (fr.klar) h.klar = Math.max(0, h.klar - 1);
+      h.fredag = { aktiv: false, brugt: false, klar: false, slut: '', tekst: fr.tekst, naeste: fr.naeste };
+    } else {
+      // Fredag kl. 8: nyt drej klar til at låse op (til kl. 16 samme dag)
+      var slut = new Date(tid); slut.setHours(16, 0, 0, 0);
+      h.fredag = { aktiv: true, brugt: false, klar: false, slut: slut.toISOString(), tekst: fr.tekst, naeste: plusUge(tid) };
+    }
     var sek = el.closest('section');
     if (sek) sek.outerHTML = lucky(ui.luckyKan);
   }, 1000);
@@ -949,11 +959,12 @@
     var klar = h.klar > 0;
     var kanKoebeDrej = kanKoebe && !klar && S.stats.saldo >= h.pris;
     // Gratis fredagsdrej: aktiv fredag 08–16 (backend afgør). Låst op = drejet står klar (klar) til kl. 16.
-    var fr = h.fredag || { aktiv: false, tekst: 'Klar fredag: kl. 08:00' };
+    var fr = h.fredag || { aktiv: false, tekst: 'Klar fredag: kl. 08:00', naeste: '' };
     var frKan = fr.aktiv && !fr.brugt && !klar && kanKoebe;
     var fredag = '<div class="fredag-drej"><button class="btn lg fredag-knap' + (frKan ? ' klar' : '') + '" data-act="fredag-drej"' + (frKan ? '' : ' disabled') + '>' +
       (fr.aktiv && fr.brugt ? ico('unlock') + (fr.klar ? 'Free Spin låst op' : 'Free Spin brugt') : frKan ? '<span class="btn-emoji">🎁</span>Unlock Free Friday Spin!' : ico('lock') + 'Unlock Free Friday Spin!') + '</button>' +
-      '<small class="fredag-tid">' + (fr.aktiv && !(fr.brugt && !fr.klar) ? 'Udløber om <b class="num" id="fredag-ur" data-slut="' + esc(fr.slut) + '">' + nedtaelling(fr.slut) + '</b>' : esc(fr.tekst)) + '</small></div>';
+      '<small class="fredag-tid">' + (fr.aktiv && !(fr.brugt && !fr.klar) ? 'Udløber om <b class="num" id="fredag-ur" data-slut="' + esc(fr.slut) + '">' + nedtaelling(fr.slut) + '</b>'
+        : fr.naeste ? 'Klar om <b class="num" id="fredag-ur" data-start="' + esc(fr.naeste) + '">' + nedtaelling(fr.naeste) + '</b>' : esc(fr.tekst)) + '</small></div>';
     var knapper = '<div class="lucky-acts">' + fredag +
       (klar
         ? '<span class="tag ny">' + ico('unlock') + 'Dit drej er klar</span>'
