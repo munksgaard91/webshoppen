@@ -31,17 +31,18 @@ var SORTIMENT = {
 
   // Kun Webcoins (2026-11-22, model B): snit ca. 21,3 Webcoins tilbage pr. drej til 25 (85 %),
   // 33 % af drejene giver mindst prisen tilbage, 22 % giver mere. Hovedpræmien (125) ca. hvert 50. drej.
+  // RTP 96 % (2026-12-10): i snit 24 af 25 Webcoins tilbage pr. drej – som en almindelig spilleautomat (før 85 %)
   hjul: [
-    { id: 'h-125', navn: '125 Webcoins', ikon: '🏆', type: 'webcoins', beloeb: 125, vaegt: 20 },
-    { id: 'h-nitte', navn: 'Nitte', ikon: '❌', type: 'intet', vaegt: 120 },
-    { id: 'h-5', navn: '5 Webcoins', ikon: '🪙', type: 'webcoins', beloeb: 5, vaegt: 130 },
-    { id: 'h-10', navn: '10 Webcoins', ikon: '✨', type: 'webcoins', beloeb: 10, vaegt: 150 },
+    { id: 'h-125', navn: '125 Webcoins', ikon: '🏆', type: 'webcoins', beloeb: 125, vaegt: 25 },
+    { id: 'h-nitte', navn: 'Nitte', ikon: '❌', type: 'intet', vaegt: 95 },
+    { id: 'h-5', navn: '5 Webcoins', ikon: '🪙', type: 'webcoins', beloeb: 5, vaegt: 105 },
+    { id: 'h-10', navn: '10 Webcoins', ikon: '✨', type: 'webcoins', beloeb: 10, vaegt: 142 },
     { id: 'h-15', navn: '15 Webcoins', ikon: '⭐', type: 'webcoins', beloeb: 15, vaegt: 140 },
     { id: 'h-20', navn: '20 Webcoins', ikon: '💫', type: 'webcoins', beloeb: 20, vaegt: 130 },
-    { id: 'h-25', navn: '25 Webcoins', ikon: '🎯', type: 'webcoins', beloeb: 25, vaegt: 110 },
-    { id: 'h-30', navn: '30 Webcoins', ikon: '💎', type: 'webcoins', beloeb: 30, vaegt: 90 },
-    { id: 'h-50', navn: '50 Webcoins', ikon: '💰', type: 'webcoins', beloeb: 50, vaegt: 70 },
-    { id: 'h-75', navn: '75 Webcoins', ikon: '🔥', type: 'webcoins', beloeb: 75, vaegt: 40 }
+    { id: 'h-25', navn: '25 Webcoins', ikon: '🎯', type: 'webcoins', beloeb: 25, vaegt: 125 },
+    { id: 'h-30', navn: '30 Webcoins', ikon: '💎', type: 'webcoins', beloeb: 30, vaegt: 100 },
+    { id: 'h-50', navn: '50 Webcoins', ikon: '💰', type: 'webcoins', beloeb: 50, vaegt: 90 },
+    { id: 'h-75', navn: '75 Webcoins', ikon: '🔥', type: 'webcoins', beloeb: 75, vaegt: 48 }
   ],
 
   events: [
