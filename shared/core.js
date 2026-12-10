@@ -538,7 +538,7 @@ var Core = (function () {
         return { maaned: mk, minStemme: min ? { initialer: min, navn: navne[min] || min, begrundelse: minHvorfor } : null, praemie: mdkPraemie(db, mk), praemieIkon: mdkPraemieIkon(db, mk),
           sidste: vinder ? { maaned: sidst, initialer: vinder.initialer, navn: vinder.navn } : null, afventer: afventer ? sidst : '' };
       })(),
-      hjul: { pris: Math.floor(num(sortiment().hjulPris)), klar: me.initialer ? ubrugteDrej(db, me.initialer) : 0, felter: (function () {
+      hjul: { pris: Math.floor(num(sortiment().hjulPris)), klar: me.initialer ? ubrugteDrej(db, me.initialer, nu) : 0, fredag: fredagState(db, me, nu), felter: (function () {
         // Felternes størrelse på hjulet følger chancen (andel 0–1), så hjulet viser de rigtige odds.
         var fs = hjulFelter(db, false);
         var tot = fs.reduce(function (sum, f) { return sum + Math.max(0, f.vaegt); }, 0) || 1;
@@ -996,6 +996,50 @@ var Core = (function () {
     return { maaned: mk, initialer: vinder.initialer, navn: vinder.navn, stemmer: vinder.stemmer, praemie: praemie, udbetalt: beloeb };
   }
 
+  // Gratis fredagsdrej: hver fredag kl. 08:00–16:00 kan alle låse ét gratis drej op. Bruges det ikke inden 16:00,
+  // forsvinder det og kommer først igen næste fredag. Drejet ligger i Spil med id fredag:<YYYY-MM-DD>:<INI> (så det kun
+  // kan tages én gang pr. fredag) og drejes med den almindelige spin.
+  var FREDAG = { dag: 5, fra: '08:00', til: '16:00' };
+  function datoKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fredagVindue(nu) {
+    var d = new Date(nu), min = d.getHours() * 60 + d.getMinutes();
+    var aktiv = d.getDay() === FREDAG.dag && min >= tilMin(FREDAG.fra) && min < tilMin(FREDAG.til);
+    var t = FREDAG.til.split(':');
+    return { aktiv: aktiv, dato: datoKey(d), slut: new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(t[0]), Number(t[1])).toISOString() };
+  }
+  function fredagId(dato, initialer) { return 'fredag:' + dato + ':' + initialer; }
+  // Et drej kan bruges, hvis det er købt/låst op og ikke drejet – et fredagsdrej kun den fredag inden kl. 16:00
+  function gyldigtDrej(x, nu) {
+    if (str(x.status) !== 'koebt') return false;
+    var id = str(x.id);
+    if (id.indexOf('fredag:') !== 0) return true;
+    var v = fredagVindue(nu);
+    return v.aktiv && id.split(':')[1] === v.dato;
+  }
+  function fredagState(db, me, nu) {
+    var v = fredagVindue(nu), row = null;
+    if (me.initialer && v.aktiv) db.all('Spil').forEach(function (x) { if (str(x.id) === fredagId(v.dato, me.initialer)) row = x; });
+    return { aktiv: v.aktiv, brugt: !!row, klar: !!(row && str(row.status) === 'koebt'), slut: v.aktiv ? v.slut : '', tekst: 'Klar fredag: kl. ' + FREDAG.fra };
+  }
+  // Udløbne fredagsdrej markeres, så de ikke står som "koebt" i arket
+  function ryddUdloebne(db, initialer, nu) {
+    db.all('Spil').forEach(function (x) {
+      if (ini(x.initialer) === initialer && str(x.status) === 'koebt' && str(x.id).indexOf('fredag:') === 0 && !gyldigtDrej(x, nu)) db.update('Spil', x, { status: 'udloebet' });
+    });
+  }
+  function gratisDrej(db, me, data, env) {
+    kraevBruger(me);
+    var nu = env.now(), v = fredagVindue(nu);
+    if (!v.aktiv) throw err('BAD', 'Fredagsdrejet er klar fredag kl. ' + FREDAG.fra + '.');
+    if (!hjulFelter(db, false).length) throw err('BAD', 'Hjulet er ikke sat op endnu.');
+    var id = fredagId(v.dato, me.initialer);
+    if (db.all('Spil').some(function (x) { return str(x.id) === id; })) throw err('BAD', 'Du har allerede brugt dit fredagsdrej.');
+    ryddUdloebne(db, me.initialer, nu);
+    if (ubrugteDrej(db, me.initialer, nu) > 0) throw err('BAD', 'Brug dit drej først.');
+    db.insert('Spil', { id: id, tid: nu.toISOString(), initialer: me.initialer, status: 'koebt', resultat: '' });
+    return { id: id };
+  }
+
   // Feelin' Lucky? – gevinsten afgøres altid her (server), aldrig i browseren.
   // Trin 1: køb et drej (betaling). Trin 2: drej (resultat). Et købt drej ligger i fanen Spil, til det bruges.
   function koebDrej(db, me, data, env) {
@@ -1003,7 +1047,8 @@ var Core = (function () {
     var pris = Math.max(0, Math.floor(num(sortiment().hjulPris)));
     var felter = hjulFelter(db, false);
     if (!felter.length) throw err('BAD', 'Hjulet er ikke sat op endnu.');
-    if (ubrugteDrej(db, me.initialer) > 0) throw err('BAD', 'Du har allerede et drej klar.');
+    ryddUdloebne(db, me.initialer, env.now());
+    if (ubrugteDrej(db, me.initialer, env.now()) > 0) throw err('BAD', 'Du har allerede et drej klar.');
     if (saldoFor(db.all('Posteringer'), me.initialer) < pris) throw err('FUNDS', 'Du har ikke nok Webcoins.');
     var id = env.uuid(), tid = env.now().toISOString();
     if (pris) db.insert('Posteringer', { id: env.uuid(), tid: tid, initialer: me.initialer, type: 'hjul', beloeb: -pris, tekst: "Feelin' Lucky?", ref: id });
@@ -1011,16 +1056,19 @@ var Core = (function () {
     return { id: id };
   }
 
-  function ubrugteDrej(db, initialer) {
-    return db.all('Spil').filter(function (x) { return ini(x.initialer) === initialer && str(x.status) === 'koebt'; }).length;
+  function ubrugteDrej(db, initialer, nu) {
+    return db.all('Spil').filter(function (x) { return ini(x.initialer) === initialer && gyldigtDrej(x, nu); }).length;
   }
 
   // Feelin' Lucky? – gevinsten afgøres altid her (server), aldrig i browseren.
   function spin(db, me, data, env) {
     kraevBruger(me);
     var spil = null;
-    db.all('Spil').forEach(function (x) { if (!spil && ini(x.initialer) === me.initialer && str(x.status) === 'koebt') spil = x; });
+    var nu0 = env.now();
+    ryddUdloebne(db, me.initialer, nu0);
+    db.all('Spil').forEach(function (x) { if (!spil && ini(x.initialer) === me.initialer && gyldigtDrej(x, nu0)) spil = x; });
     if (!spil) throw err('BAD', 'Køb et drej først.');
+    var fredag = str(spil.id).indexOf('fredag:') === 0;
     var felter = hjulFelter(db, false);
     var total = felter.reduce(function (s, f) { return s + Math.max(0, f.vaegt); }, 0);
     if (!felter.length || total <= 0) throw err('BAD', 'Hjulet er ikke sat op endnu.');
@@ -1047,6 +1095,7 @@ var Core = (function () {
     } else {
       besked = { side: '', emne: 'Hjulet: ingen gevinst til ' + me.navn, tekst: hvem + " har drejet lykkehjulet (Feelin' Lucky?) og vandt ingenting denne gang.", kort: '' };
     }
+    if (fredag) { besked.emne = 'Fredagsdrej · ' + besked.emne; besked.tekst = besked.tekst.replace('via lykkehjulet', 'via lykkehjulet (gratis fredagsdrej)'); }
     besked.ikon = '🎰';
     besked.kunChat = true;
     env.notify(besked);
@@ -1498,6 +1547,7 @@ var Core = (function () {
     bestil: bestil,
     spin: spin,
     koeb_drej: koebDrej,
+    gratis_drej: gratisDrej,
     stem: stem,
     forslag: forslag,
     admin_mdk_praemie: adminMdkPraemie,
@@ -1520,7 +1570,7 @@ var Core = (function () {
     admin_gave: adminGave,
     admin_sync: function (db, me, data, env) { kraevAdmin(me); return env.sync(); }
   };
-  var SKRIVER = { forslag: 1, bestil: 1, doner_coins: 1, spin: 1, koeb_drej: 1, stem: 1, admin_mdk_praemie: 1, admin_maal_praemie: 1, admin_maal: 1, admin_mdk_afsloer: 1, admin_afregnet: 1, admin_bestilling: 1, admin_bruger: 1, admin_justering: 1, admin_saldo: 1, admin_udsolgt: 1, admin_tilbud: 1, admin_vare: 1, admin_vedligehold: 1, admin_forslag_laest: 1, gaver_set: 1, admin_gave: 1 }; // admin_sync tager selv låsen kun mens den skriver (Code.gs) – ikke mens kildearkene læses
+  var SKRIVER = { forslag: 1, bestil: 1, doner_coins: 1, spin: 1, koeb_drej: 1, gratis_drej: 1, stem: 1, admin_mdk_praemie: 1, admin_maal_praemie: 1, admin_maal: 1, admin_mdk_afsloer: 1, admin_afregnet: 1, admin_bestilling: 1, admin_bruger: 1, admin_justering: 1, admin_saldo: 1, admin_udsolgt: 1, admin_tilbud: 1, admin_vare: 1, admin_vedligehold: 1, admin_forslag_laest: 1, gaver_set: 1, admin_gave: 1 }; // admin_sync tager selv låsen kun mens den skriver (Code.gs) – ikke mens kildearkene læses
 
   function handle(db, me, action, data, env) {
     var fn = Object.prototype.hasOwnProperty.call(HANDLINGER, action) ? HANDLINGER[action] : null;

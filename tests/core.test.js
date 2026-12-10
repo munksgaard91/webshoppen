@@ -862,4 +862,41 @@ t('tidligere måneders resultater for fælles mål (nyeste først)', function ()
   eq([t0[0].praemie.naaet, t0[1].praemie.naaet], [1, 0]);
   data.Maal = gem;
 });
+t('gratis fredagsdrej: kun fredag 08–16, én gang, forsvinder kl. 16', function () {
+  var gemNow = env.now, gemS = data.Spil.slice(), gemP = data.Posteringer.slice();
+  var B = Core.resolveUser(db, { email: 'b@best-one.dk' }, []);
+  data.Spil = data.Spil.filter(function (x) { return x.initialer !== 'BBB'; });
+  env.now = function () { return new Date(2026, 11, 10, 12, 0); }; // torsdag
+  var f = Core.handle(db, B, 'state', {}, env).hjul.fredag;
+  eq([f.aktiv, f.tekst], [false, 'Klar fredag: kl. 08:00']);
+  kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'fredag');
+  env.now = function () { return new Date(2026, 11, 11, 7, 59); }; // fredag før 8
+  kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'fredag');
+  env.now = function () { return new Date(2026, 11, 11, 9, 30); }; // fredag
+  var saldo = Core.handle(db, B, 'state', {}, env).stats.saldo;
+  eq(Core.handle(db, B, 'state', {}, env).hjul.fredag.aktiv, true);
+  Core.handle(db, B, 'gratis_drej', {}, env);
+  var st = Core.handle(db, B, 'state', {}, env);
+  eq([st.hjul.klar, st.hjul.fredag.brugt, st.hjul.fredag.klar, st.stats.saldo], [1, true, true, saldo], 'gratis – saldoen er uændret');
+  kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'allerede');
+  beskeder = []; tal = 0.99; Core.handle(db, B, 'spin', {}, env);
+  eq(sidsteBesked.emne.indexOf('Fredagsdrej') === 0, true);
+  st = Core.handle(db, B, 'state', {}, env);
+  eq([st.hjul.klar, st.hjul.fredag.brugt, st.hjul.fredag.klar], [0, true, false]);
+  kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'allerede');
+  // Næste fredag: nyt drej – låses op, men bruges ikke inden 16:00 → forsvinder
+  env.now = function () { return new Date(2026, 11, 18, 15, 0); };
+  Core.handle(db, B, 'gratis_drej', {}, env);
+  env.now = function () { return new Date(2026, 11, 18, 16, 0); };
+  st = Core.handle(db, B, 'state', {}, env);
+  eq([st.hjul.klar, st.hjul.fredag.aktiv], [0, false]);
+  kaster(function () { Core.handle(db, B, 'spin', {}, env); }, 'Køb et drej');
+  // Et udløbet fredagsdrej spærrer ikke for at købe et drej
+  Core.handle(db, B, 'koeb_drej', {}, env);
+  eq(data.Spil.filter(function (x) { return x.id === 'fredag:2026-12-18:BBB'; })[0].status, 'udloebet');
+  // Har man allerede et købt drej, skal det bruges før fredagsdrejet
+  env.now = function () { return new Date(2026, 11, 25, 10, 0); };
+  kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'Brug dit drej');
+  env.now = gemNow; data.Spil = gemS; data.Posteringer = gemP;
+});
 print('OK: ' + ok + '  FEJL: ' + fejl);

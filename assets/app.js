@@ -896,12 +896,57 @@
       }).join('') + '</span></span>';
   }
 
+  // Nedtælling til fredagsdrejet udløber (t:mm:ss). Opdateres hvert sekund af timeren nedenfor.
+  function nedtaelling(slut) {
+    var ms = Math.max(0, new Date(slut) - Date.now()), sek = Math.floor(ms / 1000);
+    var t = Math.floor(sek / 3600), m = Math.floor(sek % 3600 / 60), x = sek % 60;
+    return t + ':' + ('0' + m).slice(-2) + ':' + ('0' + x).slice(-2);
+  }
+  setInterval(function () {
+    var el = document.getElementById('fredag-ur');
+    if (!el) return;
+    el.textContent = nedtaelling(el.dataset.slut);
+    // Kl. 16 forsvinder drejet – hent state igen, så knappen låses (én gang)
+    if (new Date(el.dataset.slut) <= Date.now() && !ui.fredagSlut) { ui.fredagSlut = true; refresh().catch(function () {}).then(function () { ui.fredagSlut = false; }); }
+  }, 1000);
+
+  // Drej-knappen låses op med det samme; købet/oplåsningen gemmes i baggrunden (ui.koeb). Trykker man Drej, før det er
+  // bekræftet, kører rullen allerede, og drejet sendes først, når det er gået igennem. Saldoen trækkes kun i backend.
+  // ekstra(true/false) sætter/fjerner ekstra felter i state (fx fredagsdrejet), så knapperne passer med det samme.
+  function laasOpDrej(action, ekstra) {
+    ui.reel = null;
+    var laasOp = function () { S.hjul.klar = 1; if (ekstra) ekstra(true); };
+    laasOp();
+    render();
+    var faerdig = venter(laasOp);
+    ui.koeb = api(action).then(function () {
+      faerdig();
+      ui.koeb = null;
+      if (!ui.spinning) refresh().catch(function () {});
+      return true;
+    }, function (e) {
+      faerdig();
+      ui.koeb = null;
+      S.hjul.klar = 0;
+      if (ekstra) ekstra(false);
+      if (!ui.spinning) render();
+      if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') toast('Det gik ikke', e.message, true);
+      return false;
+    });
+  }
+
   function lucky(kanKoebe) {
     var h = S.hjul;
     if (!h || !h.felter.length) return '';
     var klar = h.klar > 0;
     var kanKoebeDrej = kanKoebe && !klar && S.stats.saldo >= h.pris;
-    var knapper = '<div class="lucky-acts">' +
+    // Gratis fredagsdrej: aktiv fredag 08–16 (backend afgør). Låst op = drejet står klar (klar) til kl. 16.
+    var fr = h.fredag || { aktiv: false, tekst: 'Klar fredag: kl. 08:00' };
+    var frKan = fr.aktiv && !fr.brugt && !klar && kanKoebe;
+    var fredag = '<div class="fredag-drej"><button class="btn lg fredag-knap' + (frKan ? ' klar' : '') + '" data-act="fredag-drej"' + (frKan ? '' : ' disabled') + '>' +
+      (fr.aktiv && fr.brugt ? ico('unlock') + (fr.klar ? 'Free Spin låst op' : 'Free Spin brugt') : frKan ? '<span class="btn-emoji">🎁</span>Unlock Free Friday Spin!' : ico('lock') + 'Unlock Free Friday Spin!') + '</button>' +
+      '<small class="fredag-tid">' + (fr.aktiv && !(fr.brugt && !fr.klar) ? 'Udløber om <b class="num" id="fredag-ur" data-slut="' + esc(fr.slut) + '">' + nedtaelling(fr.slut) + '</b>' : esc(fr.tekst)) + '</small></div>';
+    var knapper = '<div class="lucky-acts">' + fredag +
       (klar
         ? '<span class="tag ny">' + ico('unlock') + 'Dit drej er klar</span>'
         : '<button class="btn lg" data-act="koeb-drej"' + (kanKoebeDrej ? '' : ' disabled') + '>Køb et drej</button>') +
@@ -1910,29 +1955,16 @@
           '<div class="modal-acts"><button class="btn grow" data-act="close">Annullér</button><button class="btn primary grow" data-act="koeb-drej-ok">Køb for ' + wc(hp) + '</button></div>');
         break;
       }
+      case 'fredag-drej':
+        if (ui.visSom) { toast('Det gik ikke', 'Kun visning – intet bliver gemt.', true); break; }
+        laasOpDrej('gratis_drej', function (paa) { S.hjul.fredag.brugt = paa; S.hjul.fredag.klar = paa; });
+        break;
       case 'koeb-drej-ok':
         // Drej-knappen låses op med det samme; købet gemmes i baggrunden (ui.koeb). Trykker man Drej, før købet er
         // bekræftet, kører rullen allerede, og drejet sendes først, når købet er gået igennem. Saldoen trækkes kun i backend.
         if (ui.visSom) { toast('Det gik ikke', 'Kun visning – intet bliver gemt.', true); break; }
         closeModal();
-        ui.reel = null;
-        var laasOp = function () { S.hjul.klar = 1; };
-        laasOp();
-        render();
-        var koebFaerdig = venter(laasOp);
-        ui.koeb = api('koeb_drej').then(function () {
-          koebFaerdig();
-          ui.koeb = null;
-          if (!ui.spinning) refresh().catch(function () {});
-          return true;
-        }, function (e) {
-          koebFaerdig();
-          ui.koeb = null;
-          S.hjul.klar = 0;
-          if (!ui.spinning) render();
-          if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') toast('Det gik ikke', e.message, true);
-          return false;
-        });
+        laasOpDrej('koeb_drej');
         break;
       case 'spin': {
         if (ui.spinning) break;
