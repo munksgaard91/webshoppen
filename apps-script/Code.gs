@@ -179,10 +179,16 @@ function sendKoe_() {
 function synkStatus_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SYNK_STATUS') || 'null'); } catch (e) { return null; }
 }
-// Mail til admin ved fejl – højst én gang i døgnet for de samme fejl – og én gang, når det virker igen.
+// Mail til admin, når noget har fejlet ved to hentninger i træk (enkeltstående fejl, fx et ClickUp-hik, retter sig selv
+// ved næste hentning) – højst én gang i døgnet for de samme fejl – og én gang, når det virker igen.
+// En fejl genkendes på teksten før første ": " (fx 'Fælles mål "Afventer online"'), så skiftende fejltekster tæller som samme fejl.
+function fejlNoegle_(f) { var i = String(f).indexOf(': '); return i > 0 ? String(f).slice(0, i) : String(f); }
 function gemSynkStatus_(fejl) {
   var props = PropertiesService.getScriptProperties();
   var nu = new Date();
+  var foer = {};
+  ((synkStatus_() || {}).fejl || []).forEach(function (f) { foer[fejlNoegle_(f)] = 1; });
+  var vedvarende = fejl.filter(function (f) { return foer[fejlNoegle_(f)]; });
   props.setProperty('SYNK_STATUS', JSON.stringify({ tid: nu.toISOString(), fejl: fejl }));
   var sidst = {};
   try { sidst = JSON.parse(props.getProperty('SYNK_MAIL') || '{}'); } catch (e) { sidst = {}; }
@@ -190,16 +196,16 @@ function gemSynkStatus_(fejl) {
   var til = conf.NOTIFIKATION_MAIL || liste_(conf.ADMIN_EMAILS)[0];
   if (!til) return;
   var url = conf.SIDE_URL ? '\n\n' + conf.SIDE_URL : '';
-  var noegle = fejl.join('|');
+  var noegle = vedvarende.map(fejlNoegle_).sort().join('|');
   try {
-    if (fejl.length) {
+    if (vedvarende.length) {
       if (sidst.noegle === noegle && nu - new Date(sidst.tid) < 24 * 36e5) return;
       MailApp.sendEmail(til, 'Webshoppen · Hentning af tal fejlede',
-        'Den automatiske hentning af tal fejlede kl. ' + Utilities.formatDate(nu, 'Europe/Copenhagen', 'HH:mm') + ':\n\n' +
-        fejl.map(function (f) { return '• ' + f; }).join('\n') +
-        '\n\nOptjening eller fælles mål bliver ikke opdateret, før det er rettet. Du får ikke flere mails om de samme fejl i dag.' + url);
+        'Den automatiske hentning af tal har fejlet to gange i træk (senest kl. ' + Utilities.formatDate(nu, 'Europe/Copenhagen', 'HH:mm') + '):\n\n' +
+        vedvarende.map(function (f) { return '• ' + f; }).join('\n') +
+        '\n\nDet, der fejler, beholder sit sidste tal, til det virker igen – resten opdateres som normalt. Du får ikke flere mails om de samme fejl i dag.' + url);
       props.setProperty('SYNK_MAIL', JSON.stringify({ noegle: noegle, tid: nu.toISOString() }));
-    } else if (sidst.noegle) {
+    } else if (!fejl.length && sidst.noegle) {
       MailApp.sendEmail(til, 'Webshoppen · Hentning virker igen', 'Den automatiske hentning af tal virker igen.' + url);
       props.deleteProperty('SYNK_MAIL');
     }
@@ -494,6 +500,24 @@ function opdaterMaal_(raa, fejl) {
   }
 }
 
+// ClickUp svarer af og til med 500/502/503 eller 429 (fx "SHARD_PROXY_ON_ERR") – så prøves der igen op til 2 gange.
+function hentClickup_(url, token) {
+  var vent = [0, 2000, 5000], kode = 0;
+  for (var i = 0; i < vent.length; i++) {
+    if (vent[i]) Utilities.sleep(vent[i]);
+    var svar;
+    try {
+      svar = UrlFetchApp.fetch(url, { headers: { Authorization: token }, muteHttpExceptions: true });
+    } catch (e) {
+      kode = 0; continue; // netværksfejl/timeout – prøv igen
+    }
+    kode = svar.getResponseCode();
+    if (kode >= 200 && kode < 300) return svar.getContentText();
+    if (kode !== 429 && kode < 500) throw new Error('ClickUp afviste kaldet (fejl ' + kode + ') – tjek liste-id og CLICKUP_TOKEN');
+  }
+  throw new Error('ClickUp svarede ikke' + (kode ? ' (fejl ' + kode + ')' : '') + ' – prøver igen ved næste hentning');
+}
+
 // Antal opgaver (uden underopgaver) med en bestemt status på en ClickUp-liste. 100 pr. side.
 function clickupAntal_(conf, liste, status) {
   if (!conf.CLICKUP_TOKEN) throw new Error('CLICKUP_TOKEN mangler i Config');
@@ -501,7 +525,7 @@ function clickupAntal_(conf, liste, status) {
   for (var side = 0; side < 50; side++) {
     var url = 'https://api.clickup.com/api/v2/list/' + encodeURIComponent(liste) + '/task?subtasks=false&page=' + side +
       '&statuses%5B%5D=' + encodeURIComponent(status);
-    var svar = JSON.parse(UrlFetchApp.fetch(url, { headers: { Authorization: conf.CLICKUP_TOKEN } }).getContentText());
+    var svar = JSON.parse(hentClickup_(url, conf.CLICKUP_TOKEN));
     var opg = svar.tasks || [];
     antal += opg.length;
     if (svar.last_page === true || opg.length < 100) break;
