@@ -1030,6 +1030,11 @@ html.tv-fuld .tv .maal-ikon { width: 2.8vw; height: 2.8vw; font-size: 1.4vw; }
 .m-vis[hidden] { display: none; }
 .modal:has([data-act=maal-gem]) { max-width: 560px; }
 /* Tidligere måneders resultater: foldet sammen, kun belønning + Nået/Ikke nået */
+.mdk-hist > summary { list-style: none; cursor: pointer; }
+.mdk-hist > summary::-webkit-details-marker { display: none; }
+.mdk-hist .mp-pil { flex: none; width: 9px; height: 9px; margin: 0 6px 4px 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+.mdk-hist[open] .mp-pil { transform: rotate(-135deg); margin-bottom: -4px; }
+.mdk-hist[open] > .table-wrap { margin-bottom: 12px; }
 .maal-tidl { margin-bottom: 10px; }
 .maal-tidl > summary { list-style: none; cursor: pointer; padding: 10px 0; }
 .maal-tidl > summary::-webkit-details-marker { display: none; }

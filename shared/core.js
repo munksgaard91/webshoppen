@@ -1266,12 +1266,13 @@ var Core = (function () {
       mdk: (function () {
         var mk = maanedKey(nu), hist = [], m = mk;
         var afgivet = db.all('Stemmer').filter(function (v) { return str(v.maaned) === mk; }).length;
-        for (var i = 0; i < 6; i++) {
+        for (var i = 0; i < 12; i++) {
           m = forrigeMaaned(m);
           // En vinder står ikke i historikken, før den er afsløret (så skærmen ikke afslører den før briefingen)
           if (!erAfsloeret(db, m)) continue;
           var st = mdkStilling(db, m);
-          if (st.length) hist.push({ maaned: m, vinder: st[0], stemmer: st.reduce(function (s, x) { return s + x.stemmer; }, 0) });
+          // Hele stillingen med begrundelser, så admin kan folde afsluttede måneder ud (kun admin-state)
+          if (st.length) hist.push({ maaned: m, vinder: st[0], stemmer: st.reduce(function (s, x) { return s + x.stemmer; }, 0), stilling: st });
         }
         var sidst = uafsloeretMaaned(db, mk) || forrigeMaaned(mk), sVinder = mdkStilling(db, sidst)[0] || null;
         var afsloer = { maaned: sidst, praemie: mdkPraemie(db, sidst), vinder: sVinder ? { initialer: sVinder.initialer, navn: sVinder.navn, stemmer: sVinder.stemmer } : null,

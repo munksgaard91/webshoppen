@@ -13,7 +13,7 @@
   var S = null;       // brugerens state
   var A = null;       // admin-state (hentes kun når admin åbner admin-sider)
   var session = null; // { token } eller { email } i demo
-  var ui = { profilFane: 'bestillinger', bestFilter: 'ny', postType: 'alle', postPerson: '' };
+  var ui = { profilFane: 'bestillinger', bestFilter: 'ny', postType: 'alle', postPerson: '', mdkAaben: {} };
 
   var MAANEDER = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
   var TYPER = {
@@ -1555,17 +1555,25 @@
       '<div class="vote-form">' + ikonFelt('mdk-ikon', m.praemieIkon) + '<input class="input" id="mdk-praemie" value="' + esc(m.praemie) + '" placeholder="fx 50 Webcoins"><button class="btn primary" data-act="mdk-praemie-ok">Gem</button></div>' +
       '<small class="faint">' + (m.praemie ? 'Gælder ' + mNavn + '.' : 'Ingen præmie for ' + mNavn + ' endnu – medarbejderne ser "Coming soon".') + ' Præmien nulstilles hver måned. Webcoins udbetales, når du trykker Afslør.</small></section>' +
       '<div class="adm-stak" style="margin-top:0"><section class="card"><div class="card-head"><h2 class="card-title">Stilling i ' + sNavn + '</h2><span class="tag">' + (v ? stemmerTxt(sAfgivet) + ' · ikke afsløret' : stemmerTxt(m.afgivet)) + '</span></div>' +
-      (stilling.length ? '<div class="table-wrap"><table><thead><tr><th>#</th><th>Kollega</th><th class="r">Stemmer</th><th class="r">Første stemme</th></tr></thead><tbody>' +
-        stilling.map(function (x, i) {
-          return '<tr><td>' + (i === 0 ? '🏆' : i + 1) + '</td><td>' + pAvatar(x.initialer, x.initialer, 'mini-av') + '<b>' + esc(x.navn) + '</b>' +
-            '<ul class="why-list">' + x.fra.map(function (f) { return '<li><b>' + esc(f.navn) + '</b>' + (f.begrundelse ? ': ' + esc(f.begrundelse) : '') + '</li>'; }).join('') + '</ul>' +
-            '</td><td class="r num" style="vertical-align:top">' + x.stemmer + '</td><td class="r faint" style="vertical-align:top">' + dato(x.foerste) + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : '<div class="empty">Ingen stemmer endnu.</div>') +
+      (stilling.length ? mdkTabel(stilling) : '<div class="empty">Ingen stemmer endnu.</div>') +
       '<small class="faint">Kun synlig for admin. Ved lighed vinder den, der fik sin første stemme først.' + (v ? ' Stillingen i ' + mNavn + ' (' + m.afgivet + (m.afgivet === 1 ? ' stemme' : ' stemmer') + ') vises, når ' + sNavn + ' er afsløret.' : '') + '</small></section>' +
       '<section class="card"><div class="card-head"><h2 class="card-title">Tidligere vindere</h2></div>' +
       (m.historik.length ? '<div class="mini-list">' + m.historik.map(function (h) {
-        return '<div class="mini">' + pAvatar(h.vinder.initialer, h.vinder.initialer, 'mini-av md') + '<div class="t"><b>' + esc(h.vinder.navn) + '</b><small>' + esc(maanedLabel(h.maaned)) + '</small></div><span class="muted num">' + h.vinder.stemmer + ' af ' + h.stemmer + ' stemmer</span></div>';
+        // Fold ud: hele stillingen med begrundelser for den afsluttede måned
+        return '<details class="mdk-hist"' + (ui.mdkAaben[h.maaned] ? ' open' : '') + '><summary class="mini" data-act="mdk-hist" data-m="' + esc(h.maaned) + '">' +
+          pAvatar(h.vinder.initialer, h.vinder.initialer, 'mini-av md') + '<div class="t"><b>' + esc(h.vinder.navn) + '</b><small>' + esc(maanedLabel(h.maaned)) + '</small></div>' +
+          '<span class="muted num">' + h.vinder.stemmer + ' af ' + h.stemmer + ' stemmer</span><span class="mp-pil"></span></summary>' +
+          (h.stilling ? mdkTabel(h.stilling) : '') + '</details>';
       }).join('') + '</div>' : '<div class="empty">Ingen vindere endnu.</div>') + '</section></div>';
+  }
+  // Stillingen med hvem der stemte og deres begrundelser (kun admin)
+  function mdkTabel(stilling) {
+    return '<div class="table-wrap"><table><thead><tr><th>#</th><th>Kollega</th><th class="r">Stemmer</th><th class="r">Første stemme</th></tr></thead><tbody>' +
+      stilling.map(function (x, i) {
+        return '<tr><td>' + (i === 0 ? '🏆' : i + 1) + '</td><td>' + pAvatar(x.initialer, x.initialer, 'mini-av') + '<b>' + esc(x.navn) + '</b>' +
+          '<ul class="why-list">' + x.fra.map(function (f) { return '<li><b>' + esc(f.navn) + '</b>' + (f.begrundelse ? ': ' + esc(f.begrundelse) : '') + '</li>'; }).join('') + '</ul>' +
+          '</td><td class="r num" style="vertical-align:top">' + x.stemmer + '</td><td class="r faint" style="vertical-align:top">' + dato(x.foerste) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
   // Feedback: alt hvad medarbejderne har sendt via "Giv feedback" og "Send forslag" (fanen Forslag), nyeste først
@@ -2227,6 +2235,7 @@
         break;
       }
       case 'fb-arkiv': ui.fbArkiv = !ui.fbArkiv; break;
+      case 'mdk-hist': ui.mdkAaben[t.dataset.m] = !ui.mdkAaben[t.dataset.m]; break;
       case 'ikon-vaelg':
         ui.ikonFelt = t.dataset.felt;
         openModal('<h2>Vælg ikon</h2><div class="ikon-grid">' + IKON_VALG.map(function (k) {
