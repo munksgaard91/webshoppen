@@ -183,29 +183,36 @@ function synkStatus_() {
 // ved næste hentning) – højst én gang i døgnet for de samme fejl – og én gang, når det virker igen.
 // En fejl genkendes på teksten før første ": " (fx 'Fælles mål "Afventer online"'), så skiftende fejltekster tæller som samme fejl.
 function fejlNoegle_(f) { var i = String(f).indexOf(': '); return i > 0 ? String(f).slice(0, i) : String(f); }
-function gemSynkStatus_(fejl) {
+function gemSynkStatus_(fejl, beholdTid) {
   var props = PropertiesService.getScriptProperties();
   var nu = new Date();
-  var foer = {};
-  ((synkStatus_() || {}).fejl || []).forEach(function (f) { foer[fejlNoegle_(f)] = 1; });
+  var foer = {}, gammel = synkStatus_() || {};
+  (gammel.fejl || []).forEach(function (f) { foer[fejlNoegle_(f)] = 1; });
   var vedvarende = fejl.filter(function (f) { return foer[fejlNoegle_(f)]; });
-  props.setProperty('SYNK_STATUS', JSON.stringify({ tid: nu.toISOString(), fejl: fejl }));
+  props.setProperty('SYNK_STATUS', JSON.stringify({ tid: beholdTid && gammel.tid ? gammel.tid : nu.toISOString(), fejl: fejl }));
+  // SYNK_MAIL = { noegler: { <fejlnøgle>: <tid for sidste mail> } } – hver fejl mailes højst én gang i døgnet
   var sidst = {};
   try { sidst = JSON.parse(props.getProperty('SYNK_MAIL') || '{}'); } catch (e) { sidst = {}; }
+  if (!sidst.noegler) { // gammelt format { noegle: 'a|b', tid }
+    var gl = {};
+    if (sidst.noegle) String(sidst.noegle).split('|').forEach(function (k) { gl[k] = sidst.tid; });
+    sidst = { noegler: gl };
+  }
   var conf = cfg_();
   var til = conf.NOTIFIKATION_MAIL || liste_(conf.ADMIN_EMAILS)[0];
   if (!til) return;
   var url = conf.SIDE_URL ? '\n\n' + conf.SIDE_URL : '';
-  var noegle = vedvarende.map(fejlNoegle_).sort().join('|');
   try {
     if (vedvarende.length) {
-      if (sidst.noegle === noegle && nu - new Date(sidst.tid) < 24 * 36e5) return;
+      var nye = vedvarende.filter(function (f) { var t = sidst.noegler[fejlNoegle_(f)]; return !t || nu - new Date(t) >= 24 * 36e5; });
+      if (!nye.length) return;
       MailApp.sendEmail(til, 'Webshoppen · Hentning af tal fejlede',
         'Den automatiske hentning af tal har fejlet to gange i træk (senest kl. ' + Utilities.formatDate(nu, 'Europe/Copenhagen', 'HH:mm') + '):\n\n' +
         vedvarende.map(function (f) { return '• ' + f; }).join('\n') +
         '\n\nDet, der fejler, beholder sit sidste tal, til det virker igen – resten opdateres som normalt. Du får ikke flere mails om de samme fejl i dag.' + url);
-      props.setProperty('SYNK_MAIL', JSON.stringify({ noegle: noegle, tid: nu.toISOString() }));
-    } else if (!fejl.length && sidst.noegle) {
+      vedvarende.forEach(function (f) { sidst.noegler[fejlNoegle_(f)] = nu.toISOString(); });
+      props.setProperty('SYNK_MAIL', JSON.stringify(sidst));
+    } else if (!fejl.length && Object.keys(sidst.noegler).length) {
       MailApp.sendEmail(til, 'Webshoppen · Hentning virker igen', 'Den automatiske hentning af tal virker igen.' + url);
       props.deleteProperty('SYNK_MAIL');
     }
@@ -394,7 +401,7 @@ function syncOptjening(opts) {
   }
   if (optaget) {
     console.warn('Optjening sprunget over – låsen var optaget. Prøver igen ved næste hentning.');
-    if (fejl.length) gemSynkStatus_(fejl); // kun fejl fra fælles mål; "Hentet"-tidspunktet står ellers uændret
+    gemSynkStatus_(fejl, true); // kilderne og fælles mål er læst, så fejllisten er komplet; "Hentet"-tidspunktet står uændret
     return { nye: 0, rettede: 0, optaget: true };
   }
   gemSynkStatus_(fejl);
@@ -484,7 +491,7 @@ function opdaterMaal_(raa, fejl) {
   // Tallene skrives under låsen fra friske rækker – kun hvor målet stadig har samme måned, navn og kilde
   // (admin kan have rettet eller fjernet det, mens kilderne blev læst).
   var laas2 = LockService.getScriptLock();
-  if (!laas2.tryLock(20000)) { if (fejl) fejl.push('Fælles mål: arket var optaget – tallene opdateres ved næste synk'); return; }
+  if (!laas2.tryLock(20000)) { console.warn('Fælles mål: arket var optaget – tallene opdateres ved næste synk'); return; } // ikke en fejl (ingen mail)
   try {
     SheetDB.nulstil(true);
     var rk = SheetDB.all('Maal');
@@ -501,21 +508,25 @@ function opdaterMaal_(raa, fejl) {
 }
 
 // ClickUp svarer af og til med 500/502/503 eller 429 (fx "SHARD_PROXY_ON_ERR") – så prøves der igen op til 2 gange.
+// Genforsøg kun i de første 2 minutter af kørslen, så en ClickUp, der hænger, ikke presser synken over 6 minutter.
+var HENT_START_ = 0;
 function hentClickup_(url, token) {
-  var vent = [0, 2000, 5000], kode = 0;
+  HENT_START_ = HENT_START_ || Date.now();
+  var vent = [0, 2000, 5000], kode = 0, besked = '';
   for (var i = 0; i < vent.length; i++) {
+    if (i && Date.now() - HENT_START_ > 120000) break;
     if (vent[i]) Utilities.sleep(vent[i]);
     var svar;
     try {
       svar = UrlFetchApp.fetch(url, { headers: { Authorization: token }, muteHttpExceptions: true });
     } catch (e) {
-      kode = 0; continue; // netværksfejl/timeout – prøv igen
+      kode = 0; besked = String(e.message || e).slice(0, 150); continue; // netværksfejl/timeout – prøv igen
     }
     kode = svar.getResponseCode();
     if (kode >= 200 && kode < 300) return svar.getContentText();
     if (kode !== 429 && kode < 500) throw new Error('ClickUp afviste kaldet (fejl ' + kode + ') – tjek liste-id og CLICKUP_TOKEN');
   }
-  throw new Error('ClickUp svarede ikke' + (kode ? ' (fejl ' + kode + ')' : '') + ' – prøver igen ved næste hentning');
+  throw new Error('ClickUp svarede ikke' + (kode ? ' (fejl ' + kode + ')' : besked ? ' (' + besked + ')' : '') + ' – prøver igen ved næste hentning');
 }
 
 // Antal opgaver (uden underopgaver) med en bestemt status på en ClickUp-liste. 100 pr. side.

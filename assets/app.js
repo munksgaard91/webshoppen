@@ -896,7 +896,6 @@
       }).join('') + '</span></span>';
   }
 
-  // Nedtælling til fredagsdrejet udløber (t:mm:ss). Opdateres hvert sekund af timeren nedenfor.
   // Nedtælling (t:mm:ss, over et døgn "2 dage 14:22:05"). Opdateres hvert sekund af timeren nedenfor.
   function nedtaelling(tid) {
     var ms = Math.max(0, new Date(tid) - Date.now()), sek = Math.floor(ms / 1000);
@@ -907,22 +906,27 @@
   setInterval(function () {
     var el = document.getElementById('fredag-ur');
     if (!el) return;
-    var tid = el.dataset.slut || el.dataset.start;
-    el.textContent = nedtaelling(tid);
-    // Når nedtællingen rammer 0, skiftes knappen lokalt (én gang pr. tidspunkt), og kun hjulet tegnes igen – resten af
-    // siden (fx en halvskrevet begrundelse) røres ikke. Backend afgør stadig, om drejet kan låses op / bruges.
-    var h = S && S.hjul, fr = h && h.fredag;
-    if (new Date(tid) > Date.now() || ui.fredagSkift === tid || !fr || ui.spinning || ui.koeb) return;
-    ui.fredagSkift = tid;
-    if (el.dataset.slut) {
+    el.textContent = nedtaelling(el.dataset.slut || el.dataset.start);
+    // Når et tidspunkt passeres (fredag 8 og 16, midnat for dagens drej), skiftes hjulets state lokalt, og kun hjulet
+    // tegnes igen – resten af siden (fx en halvskrevet begrundelse) røres ikke. Backend afgør stadig ved klik.
+    // Ingen engangs-spærre: kommer der et gammelt svar fra backend bagefter, skiftes der bare igen (ingen løkke –
+    // efter et skift ligger næste tidspunkt i fremtiden).
+    var h = S && S.hjul, fr = h && h.fredag, nu = Date.now(), skift = false;
+    if (!fr || ui.spinning || ui.koeb) return;
+    if (fr.aktiv && fr.slut && new Date(fr.slut) <= nu) {
       // Kl. 16: drejet forsvinder
       if (fr.klar) h.klar = Math.max(0, h.klar - 1);
-      h.fredag = { aktiv: false, brugt: false, klar: false, slut: '', tekst: fr.tekst, naeste: fr.naeste };
-    } else {
-      // Fredag kl. 8: nyt drej klar til at låse op (til kl. 16 samme dag)
-      var slut = new Date(tid); slut.setHours(16, 0, 0, 0);
-      h.fredag = { aktiv: true, brugt: false, klar: false, slut: slut.toISOString(), tekst: fr.tekst, naeste: plusUge(tid) };
+      h.fredag = { aktiv: false, brugt: false, klar: false, slut: '', tekst: fr.tekst, naeste: fr.naeste, naesteSlut: fr.naesteSlut };
+      skift = true;
+    } else if (!fr.aktiv && fr.naeste && new Date(fr.naeste) <= nu) {
+      // Fredag kl. 8: nyt drej klar til at låse op (til kl. 16 samme dag – tidspunktet kommer fra backend)
+      var slut = fr.naesteSlut;
+      if (!slut) { var d = new Date(fr.naeste); d.setHours(16, 0, 0, 0); slut = d.toISOString(); }
+      h.fredag = { aktiv: true, brugt: false, klar: false, slut: slut, tekst: fr.tekst, naeste: plusUge(fr.naeste), naesteSlut: plusUge(slut) };
+      skift = true;
     }
+    if (h.dagensBrugt && h.dagNaeste && new Date(h.dagNaeste) <= nu) { h.dagensBrugt = false; skift = true; } // midnat: nyt drej
+    if (!skift) return;
     var sek = el.closest('section');
     if (sek) sek.outerHTML = lucky(ui.luckyKan);
   }, 1000);
@@ -1493,8 +1497,8 @@
     var naeste = !!kilde && data.maaned !== ma.denne && (!foer || foer.kilde !== kilde);
     submit(btn, 'admin_maal', data, ui.maalOrig ? 'Målet er gemt' : data.navn + ' er tilføjet', hent ? 'Henter tallet …' : naeste ? 'Tallet hentes, når måneden starter.' : '').then(function (res) {
       if (!res || !hent) return;
-      api('admin_sync').then(function (r) {
-        if (r && r.optaget) return;
+      // Også når optjeningen blev sprunget over (optaget), har synken opdateret målene
+      api('admin_sync').then(function () {
         return refresh().then(function () {
           var ny = null;
           (A.maalAdmin.maal || []).forEach(function (x) { if (x.maaned === data.maaned && x.navn === data.navn) ny = x; });

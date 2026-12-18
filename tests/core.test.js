@@ -121,9 +121,19 @@ t('lykkehjul: vare, webcoins og intet', function () {
   tal = 0.9; Core.handle(db, B, 'spin', {}, env); foer -= 15;
   eq(saldo(B), foer - 45 + 25, 'saldo efter 3 drej');
   eq(data.Bestillinger.filter(function (b) { return b.vare === 'Hjulgevinst: Candybar'; }).length, 1);
+  // Købt kl. 23:59 og drejet efter midnat tæller som den nye dags drej
+  var ad = ++dag; env.now = function () { return new Date(2026, 10, 15 + ad, 23, 59); };
+  Core.handle(db, B, 'koeb_drej', {}, env);
+  env.now = function () { return new Date(2026, 10, 16 + ad, 0, 1); }; tal = 0.5; Core.handle(db, B, 'spin', {}, env); foer -= 15;
+  kaster(function () { Core.handle(db, B, 'koeb_drej', {}, env); }, 'dagens drej');
+  dag++;
+  // Et købt drej med ukendt tid (rettet i arket) tæller som i dag
+  data.Spil.push({ id: 'x-ukendt', tid: 'hmm', initialer: 'BBB', status: 'drejet', resultat: '' });
+  nyDag(); eq(Core.handle(db, B, 'state', {}, env).hjul.dagensBrugt, true, 'ukendt tid tæller');
+  data.Spil.pop();
   nyDag(); beskeder = []; Core.handle(db, B, 'koeb_drej', {}, env); tal = 0.9; Core.handle(db, B, 'spin', {}, env); eq(sidsteBesked.ikon, '🎰'); eq(sidsteBesked.kunChat, true); foer -= 15;
   eq(beskeder.length, 1, 'besked ved ingen gevinst');
-  eq(data.Spil.filter(function (x) { return x.status === 'drejet'; }).length, 5, 'alle drej registreret');
+  eq(data.Spil.filter(function (x) { return x.status === 'drejet'; }).length, 6, 'alle drej registreret');
   env.now = gemNow;
 });
 t('hjulets vægte vises ikke for brugere', function () {

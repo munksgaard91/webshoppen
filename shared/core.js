@@ -538,7 +538,8 @@ var Core = (function () {
         return { maaned: mk, minStemme: min ? { initialer: min, navn: navne[min] || min, begrundelse: minHvorfor } : null, praemie: mdkPraemie(db, mk), praemieIkon: mdkPraemieIkon(db, mk),
           sidste: vinder ? { maaned: sidst, initialer: vinder.initialer, navn: vinder.navn } : null, afventer: afventer ? sidst : '' };
       })(),
-      hjul: { pris: Math.floor(num(sortiment().hjulPris)), klar: me.initialer ? ubrugteDrej(db, me.initialer, nu) : 0, fredag: fredagState(db, me, nu), dagensBrugt: !!me.initialer && koebteIDag(db, me.initialer, nu) >= DREJ_PR_DAG, felter: (function () {
+      hjul: { pris: Math.floor(num(sortiment().hjulPris)), klar: me.initialer ? ubrugteDrej(db, me.initialer, nu) : 0, fredag: fredagState(db, me, nu), dagensBrugt: !!me.initialer && koebteIDag(db, me.initialer, nu) >= DREJ_PR_DAG,
+        dagNaeste: new Date(new Date(nu).getFullYear(), new Date(nu).getMonth(), new Date(nu).getDate() + 1).toISOString(), felter: (function () {
         // Felternes størrelse på hjulet følger chancen (andel 0–1), så hjulet viser de rigtige odds.
         var fs = hjulFelter(db, false);
         var tot = fs.reduce(function (sum, f) { return sum + Math.max(0, f.vaegt); }, 0) || 1;
@@ -1023,11 +1024,11 @@ var Core = (function () {
     var v = fredagVindue(nu), row = null;
     if (me.initialer && v.aktiv) db.all('Spil').forEach(function (x) { if (str(x.id) === fredagId(v.dato, me.initialer)) row = x; });
     return { aktiv: v.aktiv, brugt: !!row, klar: !!(row && str(row.status) === 'koebt'), slut: v.aktiv ? v.slut : '', tekst: 'Klar fredag: kl. ' + FREDAG.fra,
-      naeste: naesteFredag(nu) };
+      naeste: naesteFredag(nu), naesteSlut: naesteFredag(nu, FREDAG.til) };
   }
   // Starten på næste fredagsvindue efter det nuværende (fredag før kl. 8 = i dag; fra kl. 8 = om en uge), til nedtællingen
-  function naesteFredag(nu) {
-    var d = new Date(nu), fra = FREDAG.fra.split(':');
+  function naesteFredag(nu, kl) {
+    var d = new Date(nu), fra = (kl || FREDAG.fra).split(':');
     var n = (FREDAG.dag - d.getDay() + 7) % 7;
     if (n === 0 && d.getHours() * 60 + d.getMinutes() >= tilMin(FREDAG.fra)) n = 7;
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, Number(fra[0]), Number(fra[1])).toISOString();
@@ -1075,7 +1076,9 @@ var Core = (function () {
   function koebteIDag(db, initialer, nu) {
     var dag = datoKey(new Date(nu));
     return db.all('Spil').filter(function (x) {
-      return ini(x.initialer) === initialer && str(x.id).indexOf('fredag:') !== 0 && str(x.tid) && datoKey(new Date(str(x.tid))) === dag;
+      if (ini(x.initialer) !== initialer || str(x.id).indexOf('fredag:') === 0) return false;
+      var t = new Date(str(x.tid));
+      return isNaN(t.getTime()) || datoKey(t) === dag; // ukendt tid (rettet i arket) tæller som i dag
     }).length;
   }
 
@@ -1104,7 +1107,10 @@ var Core = (function () {
     var tid = env.now().toISOString();
     var ref = str(spil.id);
     // Resultatet registreres altid i fanen Spil, og admin får altid besked – også ved Webcoins og ingen gevinst.
-    db.update('Spil', spil, { status: 'drejet', resultat: vinder.navn });
+    // Et drej købt en tidligere dag (fx kl. 23:59) og drejet i dag tæller som dagens drej – ellers kunne man dreje to gange
+    var opd = { status: 'drejet', resultat: vinder.navn };
+    if (!fredag && datoKey(new Date(str(spil.tid))) !== datoKey(nu0)) opd.tid = tid;
+    db.update('Spil', spil, opd);
     var hvem = me.navn + ' (' + me.initialer + ')';
     var besked;
     if (vinder.type === 'webcoins' && vinder.beloeb > 0) {
