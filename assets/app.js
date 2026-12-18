@@ -263,8 +263,7 @@
       S = b.state; A = b.admin;
       ui.fraCache = false;
       gemCache();
-      render();
-      if (!S.me.admin) visGaver();
+      if (!ui.spinning) { render(); if (!S.me.admin) visGaver(); }
     }).catch(function (e) {
       if (cache) { if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') toast('Kunne ikke opdatere', e.message, true); return; }
       if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') {
@@ -952,12 +951,15 @@
       if (ekstra) ekstra(false);
       if (!ui.spinning) render();
       if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') toast('Det gik ikke', e.message, true);
+      // Svaret kan være gået tabt, selvom backend gemte det – hent den rigtige status, så knapperne passer
+      if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED' && !ui.spinning) refresh().catch(function () {});
       return false;
     });
   }
 
   function lucky(kanKoebe) {
     ui.luckyKan = kanKoebe;
+    if (ui.fraCache) kanKoebe = false; // den gemte side kan være gammel – knapperne åbner, når de friske tal er hentet
     var h = S.hjul;
     if (!h || !h.felter.length) return '';
     var klar = h.klar > 0;
@@ -1006,9 +1008,7 @@
       kort.push(i === VINDER ? vinder : reelTraek(felter, kort.slice(-2).concat(naer ? [vinder] : [])));
     }
     var html = kort.map(reelKort).join('');
-    var jitter = (Math.random() - 0.5) * 70;
-    var slut = -(VINDER * KORT_B + 60 - bredde / 2 + jitter);
-    var forbi = slut - (14 + Math.random() * 16);
+    var st = stopPos(VINDER, bredde), slut = st.slut, forbi = st.forbi;
     var x0 = -sp.x, laengde = x0 - forbi;
     // Kurvens start-hældning = fart × tid ÷ strækning → samme fart som lige før
     var y1 = Math.min(1, 0.2 * v * STOP_TID / laengde);
@@ -1026,11 +1026,22 @@
       spor.style.transform = 'translateX(' + slut + 'px)';
     }, STOP_TID * 1000 + 50);
     setTimeout(function () {
-      var k = spor.children[VINDER];
+      var nu = document.getElementById('reel'), nb = document.getElementById('reel-box');
+      var k = nu && nu.children[VINDER];
       if (k) k.classList.add('vinder');
-      box.classList.add('stoppet');
+      if (nb) nb.classList.add('stoppet');
       setTimeout(faerdig, 900);
     }, STOP_TID * 1000 + 600);
+  }
+
+  // Hvor rullen stopper: markøren står et tilfældigt sted på vinderkortet og glider lidt forbi, før den retter sig ind.
+  // Både stoppet og det yderste punkt af glidet holdes mindst 25 px inde på vinderkortet (kortet er 120 px), så det
+  // aldrig ligner, at markøren står på nabokortet. Sporet har 8 px luft til venstre (padding-left i CSS).
+  function stopPos(vinder, bredde) {
+    var forskyd = -35 + Math.random() * 45;  // markørens afstand fra kortets midte ved stop (−35 … +10)
+    var glid = 8 + Math.random() * 15;       // ekstra glid forbi (8–23 px) → yderste punkt højst +33
+    var slut = -(8 + vinder * KORT_B + 60 - bredde / 2 + forskyd);
+    return { slut: slut, forbi: slut - glid };
   }
 
   function reelKoer(res, faerdig) {
@@ -1050,9 +1061,7 @@
     }
     var html = kort.map(reelKort).join('');
     var bredde = box ? box.clientWidth : 600;
-    var jitter = (Math.random() - 0.5) * 70; // stopper ikke altid præcis midt på kortet
-    var slut = -(VINDER * KORT_B + 60 - bredde / 2 + jitter);
-    var forbi = slut - (14 + Math.random() * 16); // glider lidt for langt og retter sig ind, som i CS
+    var st = stopPos(VINDER, bredde), slut = st.slut, forbi = st.forbi; // stopper ikke altid midt på kortet, glider lidt forbi
     ui.reel = { html: html, x: slut };
     if (!spor || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { faerdig(); return; }
     spor.classList.remove('tomgang');
@@ -1069,9 +1078,10 @@
       spor.style.transform = 'translateX(' + slut + 'px)';
     }, 8550);
     setTimeout(function () {
-      var k = spor.children[VINDER];
+      var nu = document.getElementById('reel'), nb = document.getElementById('reel-box');
+      var k = nu && nu.children[VINDER];
       if (k) k.classList.add('vinder');
-      box.classList.add('stoppet');
+      if (nb) nb.classList.add('stoppet');
       setTimeout(faerdig, 900);
     }, 9100);
   }
