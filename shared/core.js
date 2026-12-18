@@ -957,7 +957,7 @@ var Core = (function () {
     if (!tekst) throw err('BAD', 'Skriv selve målet.');
     rows.forEach(function (r) { if (r !== row && str(r.navn).trim().toLowerCase() === navn.toLowerCase()) throw err('BAD', 'Der er allerede et mål med det navn.'); });
     var retning = data.retning === 'under' ? 'under' : 'over';
-    if (!/^-?\d+([.,]\d+)?$/.test(str(data.graense).trim())) throw err('BAD', 'Skriv grænsen som et tal.');
+    if (!/^-?(\d+([.,]\d+)?|[.,]\d+)$/.test(str(data.graense).trim())) throw err('BAD', 'Skriv grænsen som et tal.');
     var kilde = str(data.kilde).trim().slice(0, 120);
     var obj = { maaned: maaned, navn: navn, tekst: tekst, retning: retning, graense: num(data.graense), enhed: str(data.enhed).trim().slice(0, 20), kilde: kilde };
     // Uden kilde skriver admin selv tallet; med kilde henter synken det (ny/ændret kilde = tomt, til synken har kørt)

@@ -1486,7 +1486,7 @@
       kilde = 'clickup:' + l + ':' + st;
     } else if (kt === 'andet') kilde = val('m-andet').trim();
     var data = { handling: 'gem', maaned: ui.maalMdr === 'naeste' ? ma.naeste : ma.denne, orig: ui.maalOrig, navn: val('m-navn').trim(), tekst: val('m-tekst').trim(),
-      retning: val('m-retning'), graense: val('m-graense'), enhed: val('m-enhed').trim(), kilde: kilde, nu: kilde ? '' : val('m-nu') };
+      retning: val('m-retning'), graense: val('m-graense').trim() === '' ? '' : String(Number(val('m-graense'))), enhed: val('m-enhed').trim(), kilde: kilde, nu: kilde ? '' : val('m-nu') };
     if (!data.navn || !data.tekst) return toast('Skriv navn og mål', '', true);
     if (data.graense === '') return toast('Skriv en grænse', '', true);
     // Ny/ændret kilde i denne måned: tallet står tomt, til synken har kørt – hent det med det samme i baggrunden.
