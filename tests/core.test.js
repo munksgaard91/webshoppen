@@ -106,17 +106,25 @@ t('events er lukket (ingen donationer)', function () {
 t('lykkehjul: vare, webcoins og intet', function () {
   var foer = saldo(B);
   kaster(function () { Core.handle(db, B, 'spin', {}, env); }, 'Køb et drej');
-  var drej = function (v) { Core.handle(db, B, 'koeb_drej', {}, env); tal = v; return Core.handle(db, B, 'spin', {}, env).id; };
+  // Højst ét købt drej pr. dag – hvert køb her sker på en ny dag
+  var gemNow = env.now, dag = 0;
+  var nyDag = function () { var d = ++dag; env.now = function () { return new Date(2026, 10, 15 + d, 12, 0); }; };
+  var drej = function (v) { nyDag(); Core.handle(db, B, 'koeb_drej', {}, env); tal = v; return Core.handle(db, B, 'spin', {}, env).id; };
   eq(drej(0.1), 'h1'); eq(drej(0.5), 'h2'); eq(drej(0.9), 'h3');
+  kaster(function () { Core.handle(db, B, 'koeb_drej', {}, env); }, 'dagens drej');
+  eq(Core.handle(db, B, 'state', {}, env).hjul.dagensBrugt, true);
+  nyDag();
+  eq(Core.handle(db, B, 'state', {}, env).hjul.dagensBrugt, false, 'ny dag');
   Core.handle(db, B, 'koeb_drej', {}, env);
   eq(Core.handle(db, B, 'state', {}, env).hjul.klar, 1, 'et drej klar');
   kaster(function () { Core.handle(db, B, 'koeb_drej', {}, env); }, 'allerede');
   tal = 0.9; Core.handle(db, B, 'spin', {}, env); foer -= 15;
   eq(saldo(B), foer - 45 + 25, 'saldo efter 3 drej');
   eq(data.Bestillinger.filter(function (b) { return b.vare === 'Hjulgevinst: Candybar'; }).length, 1);
-  beskeder = []; Core.handle(db, B, 'koeb_drej', {}, env); tal = 0.9; Core.handle(db, B, 'spin', {}, env); eq(sidsteBesked.ikon, '🎰'); eq(sidsteBesked.kunChat, true); foer -= 15;
+  nyDag(); beskeder = []; Core.handle(db, B, 'koeb_drej', {}, env); tal = 0.9; Core.handle(db, B, 'spin', {}, env); eq(sidsteBesked.ikon, '🎰'); eq(sidsteBesked.kunChat, true); foer -= 15;
   eq(beskeder.length, 1, 'besked ved ingen gevinst');
   eq(data.Spil.filter(function (x) { return x.status === 'drejet'; }).length, 5, 'alle drej registreret');
+  env.now = gemNow;
 });
 t('hjulets vægte vises ikke for brugere', function () {
   var f = Core.handle(db, B, 'state', {}, env).hjul.felter[0];
@@ -889,6 +897,9 @@ t('gratis fredagsdrej: kun fredag 08–16, én gang, forsvinder kl. 16', functio
   eq(sidsteBesked.emne.indexOf('Fredagsdrej') === 0, true);
   st = Core.handle(db, B, 'state', {}, env);
   eq([st.hjul.klar, st.hjul.fredag.brugt, st.hjul.fredag.klar], [0, true, false]);
+  // Fredagsdrejet tæller ikke med i "ét købt drej pr. dag": man kan stadig købe ét – men kun ét
+  Core.handle(db, B, 'koeb_drej', {}, env); tal = 0.5; Core.handle(db, B, 'spin', {}, env);
+  kaster(function () { Core.handle(db, B, 'koeb_drej', {}, env); }, 'dagens drej');
   kaster(function () { Core.handle(db, B, 'gratis_drej', {}, env); }, 'allerede');
   // Næste fredag: nyt drej – låses op, men bruges ikke inden 16:00 → forsvinder
   env.now = function () { return new Date(2026, 11, 18, 15, 0); };

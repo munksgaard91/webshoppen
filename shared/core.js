@@ -538,7 +538,7 @@ var Core = (function () {
         return { maaned: mk, minStemme: min ? { initialer: min, navn: navne[min] || min, begrundelse: minHvorfor } : null, praemie: mdkPraemie(db, mk), praemieIkon: mdkPraemieIkon(db, mk),
           sidste: vinder ? { maaned: sidst, initialer: vinder.initialer, navn: vinder.navn } : null, afventer: afventer ? sidst : '' };
       })(),
-      hjul: { pris: Math.floor(num(sortiment().hjulPris)), klar: me.initialer ? ubrugteDrej(db, me.initialer, nu) : 0, fredag: fredagState(db, me, nu), felter: (function () {
+      hjul: { pris: Math.floor(num(sortiment().hjulPris)), klar: me.initialer ? ubrugteDrej(db, me.initialer, nu) : 0, fredag: fredagState(db, me, nu), dagensBrugt: !!me.initialer && koebteIDag(db, me.initialer, nu) >= DREJ_PR_DAG, felter: (function () {
         // Felternes størrelse på hjulet følger chancen (andel 0–1), så hjulet viser de rigtige odds.
         var fs = hjulFelter(db, false);
         var tot = fs.reduce(function (sum, f) { return sum + Math.max(0, f.vaegt); }, 0) || 1;
@@ -1062,11 +1062,21 @@ var Core = (function () {
     if (!felter.length) throw err('BAD', 'Hjulet er ikke sat op endnu.');
     ryddUdloebne(db, me.initialer, env.now());
     if (ubrugteDrej(db, me.initialer, env.now()) > 0) throw err('BAD', 'Du har allerede et drej klar.');
+    if (koebteIDag(db, me.initialer, env.now()) >= DREJ_PR_DAG) throw err('BAD', 'Du har brugt dagens drej. Kom igen i morgen.');
     if (saldoFor(db.all('Posteringer'), me.initialer) < pris) throw err('FUNDS', 'Du har ikke nok Webcoins.');
     var id = env.uuid(), tid = env.now().toISOString();
     if (pris) db.insert('Posteringer', { id: env.uuid(), tid: tid, initialer: me.initialer, type: 'hjul', beloeb: -pris, tekst: "Feelin' Lucky?", ref: id });
     db.insert('Spil', { id: id, tid: tid, initialer: me.initialer, status: 'koebt', resultat: '' });
     return { id: id };
+  }
+
+  // Højst ét købt drej pr. dag (2026-12-18) – fredagsdrejet tæller ikke med. Dag = scriptets lokale dato.
+  var DREJ_PR_DAG = 1;
+  function koebteIDag(db, initialer, nu) {
+    var dag = datoKey(new Date(nu));
+    return db.all('Spil').filter(function (x) {
+      return ini(x.initialer) === initialer && str(x.id).indexOf('fredag:') !== 0 && str(x.tid) && datoKey(new Date(str(x.tid))) === dag;
+    }).length;
   }
 
   function ubrugteDrej(db, initialer, nu) {

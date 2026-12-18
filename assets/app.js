@@ -957,7 +957,7 @@
     var h = S.hjul;
     if (!h || !h.felter.length) return '';
     var klar = h.klar > 0;
-    var kanKoebeDrej = kanKoebe && !klar && S.stats.saldo >= h.pris;
+    var kanKoebeDrej = kanKoebe && !klar && !h.dagensBrugt && S.stats.saldo >= h.pris;
     // Gratis fredagsdrej: aktiv fredag 08–16 (backend afgør). Låst op = drejet står klar (klar) til kl. 16.
     var fr = h.fredag || { aktiv: false, tekst: 'Klar fredag: kl. 08:00', naeste: '' };
     var frKan = fr.aktiv && !fr.brugt && !klar && kanKoebe;
@@ -968,7 +968,7 @@
     var knapper = '<div class="lucky-acts">' + fredag +
       (klar
         ? '<span class="tag ny">' + ico('unlock') + 'Dit drej er klar</span>'
-        : '<button class="btn lg" data-act="koeb-drej"' + (kanKoebeDrej ? '' : ' disabled') + '>Køb et drej</button>') +
+        : '<button class="btn lg" data-act="koeb-drej"' + (kanKoebeDrej ? '' : ' disabled') + '>' + (h.dagensBrugt ? 'Næste drej i morgen' : 'Køb et drej') + '</button>') +
       '<button class="btn primary lg' + (klar ? '' : ' locked') + '" data-act="spin"' + (klar && kanKoebe ? '' : ' disabled') + '>' + (klar ? '<span class="btn-emoji">🎰</span>' : ico('lock')) + 'Drej hjulet</button></div>';
     // Uden et nyligt resultat ruller tombolaen langsomt i ring for at friste (rækken er dubleret, så loopet er sømløst)
     if (!ui.reelStartKort) ui.reelStartKort = reelStart(h.felter);
