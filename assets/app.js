@@ -243,6 +243,7 @@
       : A && S && S.me.admin ? hentBoot() : api('state').then(function (s) { return { state: s, admin: null }; });
     return p.then(function (b) {
       S = b.state; if (b.admin) A = b.admin; gemCache();
+      ui.fraCache = false;
       // Handlinger, der stadig er undervejs, lægges oven på (ellers kunne et svar fra et tidligere kald skjule dem)
       afventer.forEach(function (f) { f(); });
       if (!ui.spinning) render();
@@ -261,11 +262,19 @@
     if (!cache && !klar) app.innerHTML = '<div class="boot"><span class="spinner"></span></div>';
     (klar ? Promise.resolve(klar) : hentBoot()).then(function (b) {
       S = b.state; A = b.admin;
+      afventer.forEach(function (f) { f(); });
       ui.fraCache = false;
       gemCache();
       if (!ui.spinning) { render(); if (!S.me.admin) visGaver(); }
     }).catch(function (e) {
-      if (cache) { if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') toast('Kunne ikke opdatere', e.message, true); return; }
+      if (cache) {
+        if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') {
+          toast('Kunne ikke opdatere', e.message, true);
+          // Prøv igen om lidt – indtil friske tal er hentet, er hjulknapperne låst (ui.fraCache)
+          setTimeout(function () { refresh().catch(function () {}); }, 5000);
+        }
+        return;
+      }
       if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') {
         app.innerHTML = '<div class="center-screen"><div class="login-card">' + boLogo('logo-login') + '<h1>Hov</h1><p>' + esc(e.message) + '</p><button class="btn primary" data-act="reload">Prøv igen</button></div></div>';
       }
@@ -979,9 +988,11 @@
     // Uden et nyligt resultat ruller tombolaen langsomt i ring for at friste (rækken er dubleret, så loopet er sømløst)
     if (!ui.reelStartKort) ui.reelStartKort = reelStart(h.felter);
     var start = ui.reelStartKort.map(reelKort).join('');
-    var spor = ui.reel ? ui.reel.html : start + start;
-    var x = ui.reel ? ui.reel.x : -(ui.idleOffset || 0);
-    var tomgang = !ui.reel;
+    // Tegnes siden om midt i et drej, tegnes rullen præcis som den står (alle kortene og positionen), så den ikke
+    // løber tom for kort eller hopper tilbage til tomgangen
+    var spor = ui.spin ? ui.spin.kort.map(reelKort).join('') : ui.reel ? ui.reel.html : start + start;
+    var x = ui.spin ? -ui.spin.x : ui.reel ? ui.reel.x : -(ui.idleOffset || 0);
+    var tomgang = !ui.reel && !ui.spin;
     return '<section class="block"><h2 class="block-title">Feelin\' Lucky?</h2><div class="card lucky2">' +
       '<div class="reel" id="reel-box"><span class="reel-marker"></span><div class="reel-track' + (tomgang ? ' tomgang' : '') + '" id="reel" style="transform:translateX(' + x + 'px)">' + spor + '</div></div>' +
       '<div class="lucky-bund"><div class="lucky-price"><span class="lp-label">Drej hjulet</span>' + chancePop(h.felter) +
@@ -1014,6 +1025,7 @@
     var y1 = Math.min(1, 0.2 * v * STOP_TID / laengde);
     ui.reel = { html: html, x: slut };
     ui.spin = null;
+    spor.classList.remove('tomgang'); // ellers overtager tomgangen rullen og trækker den tilbage
     spor.style.transition = 'none';
     spor.innerHTML = html;
     spor.style.transform = 'translateX(' + x0.toFixed(1) + 'px)';
@@ -2012,6 +2024,11 @@
         break;
       case 'spin': {
         if (ui.spinning) break;
+        if (ui.reel) {
+          ui.reel = null;
+          var lsek = document.getElementById('reel') && document.getElementById('reel').closest('section');
+          if (lsek) { lsek.outerHTML = lucky(ui.luckyKan); t = document.querySelector('[data-act=spin]') || t; }
+        }
         ui.spinning = true;
         busy(t, true);
         // Rullen tager fart med det samme (tomgangen speedes op), så ventetiden på backend ikke ses.
@@ -2020,13 +2037,16 @@
         spinStart();
         // Er købet stadig undervejs, venter drejet på det (fejler købet, stopper rullen – fejlen er allerede vist)
         (ui.koeb || Promise.resolve(true)).then(function (koebt) {
-          if (!koebt) { spinStop(); ui.spinning = false; render(); return; }
+          if (!koebt) { spinStop(); ui.spinning = false; render(); refresh().catch(function () {}); return; }
           return api('spin').then(function (res) {
             reelKoer(res, function () { ui.spinning = false; visGevinst(res); refresh(); });
           });
         }).catch(function (e) {
           spinStop(); ui.spinning = false; busy(t, false); render();
-          if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') toast('Det gik ikke', e.message, true);
+          if (e.code !== 'TOKEN_EXPIRED' && e.code !== 'NOT_REGISTERED') {
+            toast('Det gik ikke', e.message, true);
+            refresh().catch(function () {}); // svaret kan være gået tabt, selvom drejet blev registreret
+          }
         });
         break;
       }
